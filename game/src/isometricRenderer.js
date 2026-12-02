@@ -1,19 +1,13 @@
 // isometricRenderer.js — PRISM WARDEN: CLOCKWORK SIEGE (v2.2 visual overhaul)
-// Renders the 2.5D angled-isometric arena diorama. Every figure is a baked
-// HD sprite (spriteDefs.js + spriteBaker.js, classic scripts loaded before
-// this file): one drawImage per frame — no per-frame part drawing, no plain
-// geometric figures anywhere. Clockwork enemies carry a spinning gear on top
-// (drawEnemyGear, same game time for every gear). The Warden Core and the
-// dry trees are baked sprites too; shots and kill bursts are baked
-// particles ('spark' / 'ember'). The arena floor is procedural (an offscreen
-// texture + vector inlay, not a figure). The fortress backdrop is vector
-// stonework drawn in screen space behind the diamond — the black void is gone.
-// WORLD COORDS (contract with gameLoop): arena is 800x800 logical units,
-// origin top-left, warden crystal at (400,400). Entities share this space.
+// 2.5D angled-isometric arena diorama. Every figure is a baked HD sprite
+// (spriteDefs.js + spriteBaker.js): one drawImage per frame, no plain
+// geometric figures anywhere. Enemies carry a spinning gear on top. The
+// floor is procedural (offscreen texture + vector inlay); the fortress
+// backdrop is vector stonework in screen space — the black void is gone.
+// WORLD COORDS (contract with gameLoop): arena 800x800, warden at (400,400).
 // API: window.PrismRender = { draw(ctx, S, view) }, view = { w, h }.
 // Iso ~40 deg, FAT diamond (v2.2: ISO_Y 0.42, top 0.28 — the arena fills the
-// frame instead of a thin strip): sx = cx + (wx-wy)*0.72,
-// sy = top + (wx+wy)*0.42 (centred). Projection is render-only: world coords,
+// frame instead of a thin strip). Projection is render-only: world coords,
 // hitboxes, spawn logic and the bot's exact aim scheme never see it.
 const ARENA = 800, CENTRE = 400, ISO_X = 0.72, ISO_Y = 0.42;
 let cachedFloorTexture = null, cachedFloorKey = '';
@@ -36,9 +30,8 @@ function drawFallbackMarker(ctx, x, y, radius, color) {
   ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.stroke();
 }
-// Draw scale per kind (1 = 128px on screen). Tuned so figures read at
-// 768x480 — and at 300px cover width: boss 1.5, player 0.85 (v2.2 — the hero
-// and the Overlord must carry the cover, not hide in the glow).
+// Draw scale per kind (1 = 128px on screen). v2.2: boss 1.5, player 0.85 —
+// the hero and the Overlord must carry the cover, not hide in the glow.
 const ENEMY_SCALE = { ironclad: 0.6, spitter: 0.55, swarm: 0.5, dasher: 0.55, shielder: 0.6, sniper: 0.55, bomber: 0.55 };
 const PLAYER_SCALE = 0.85, BOSS_SCALE = 1.5, WARDEN_SCALE = 0.9;
 function projectIso(wx, wy, view) {
@@ -99,11 +92,10 @@ function buildProceduralFloorTexture() {
   return c;
 }
 // ---------- FORTRESS BACKDROP (v2.2): the black void is gone ------------
-// Screen-space stonework behind the arena diamond: warm sky, crenellated
-// fortress wall with towers, a clock tower (top-left), iron fence, stone
-// pillars with burning lanterns, a flagstone courtyard and two monumental
-// gears turning slowly in the bottom corners. All fixed coordinates —
-// deterministic; the gears turn on S.time, the same clock as everything else.
+// Screen-space stonework behind the diamond: warm sky, crenellated wall +
+// towers, clock tower (top-left), iron fence, pillars with lanterns, a
+// flagstone courtyard, two monumental gears turning slowly. Fixed coords
+// (deterministic); gears turn on S.time, the same clock as everything else.
 function drawFortressBackdrop(ctx, S, view) {
   const w = view.w, h = view.h, t = S.time || 0;
   const sky = ctx.createLinearGradient(0, 0, 0, h);
@@ -115,8 +107,7 @@ function drawFortressBackdrop(ctx, S, view) {
   ctx.fillStyle = sun; ctx.fillRect(820, 0, 460, 320);
   // Fortress wall band y0..150: stone courses + crenellations + 2 towers.
   ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 0, w, 150);
-  ctx.fillStyle = '#8a6a44'; ctx.fillRect(0, 138, w, 12);
-  ctx.fillStyle = '#c9ab72'; ctx.fillRect(0, 0, w, 6);
+  ctx.fillStyle = '#8a6a44'; ctx.fillRect(0, 138, w, 12); ctx.fillStyle = '#c9ab72'; ctx.fillRect(0, 0, w, 6);
   ctx.strokeStyle = 'rgba(60,40,16,0.4)'; ctx.lineWidth = 2;
   for (let y = 24; y < 140; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
   for (let x = 0; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x + 32, 28); ctx.lineTo(x + 32, 138); ctx.stroke(); }
@@ -164,8 +155,7 @@ function drawFortressBackdrop(ctx, S, view) {
   // Monumental gears turning slowly in the bottom corners (baked gear sprite).
   const api = window.PrismSprites;
   if (api && bakedSprites()) {
-    try { api.drawGear(ctx, 82, 636, 46, t * 0.15); } catch { /* backdrop never breaks the frame */ }
-    try { api.drawGear(ctx, 1198, 636, 46, -t * 0.12); } catch { /* backdrop never breaks the frame */ }
+    try { api.drawGear(ctx, 82, 636, 46, t * 0.15); api.drawGear(ctx, 1198, 636, 46, -t * 0.12); } catch { /* backdrop never breaks the frame */ }
   }
   // Small floor lanterns flanking the Warden bar (warm pools of light).
   for (const lx of [330, 950]) {
@@ -220,11 +210,8 @@ function drawPlayerWarden(ctx, S, view) {
     glow.addColorStop(0, `rgba(255, 210, 122, ${0.45 * pulse + 0.2})`);
     glow.addColorStop(0.55, `rgba(46, 230, 214, ${0.22 * pulse + 0.08})`);
     glow.addColorStop(1, 'rgba(46, 230, 214, 0)');
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = glow;
-    ctx.fillRect(base.x - 92, base.y - 92, 184, 184);
-    ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow;
+    ctx.fillRect(base.x - 92, base.y - 92, 184, 184); ctx.restore();
     ctx.save();
     ctx.strokeStyle = `rgba(255, 210, 122, ${0.85 * pulse + 0.15})`;
     ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -(S.time || 0) * 40;
@@ -292,10 +279,8 @@ function drawShotsParticlesFloaters(ctx, S, view) {
     const p = projectIsoRaised(shot.x, shot.y, 14, view);
     if (api && bakedSprites()) {
       try {
-        if (shot.from === 'enemy') { // enemy shots burn bigger + a hot halo, so the bullet rain reads at 300px
-          ctx.fillStyle = 'rgba(255,90,0,0.28)'; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill();
-          api.drawParticle(ctx, 'ember', p.x, p.y, 5);
-        } else api.drawParticle(ctx, 'spark', p.x, p.y, 4);
+        if (shot.from === 'enemy') { ctx.fillStyle = 'rgba(255,90,0,0.28)'; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill(); api.drawParticle(ctx, 'ember', p.x, p.y, 5); }
+        else api.drawParticle(ctx, 'spark', p.x, p.y, 4);
       } catch { /* trail below still shows */ }
     } else {
       ctx.fillStyle = shot.from === 'enemy' ? '#ff5a8a' : '#ffe27a';
@@ -336,8 +321,7 @@ function drawHazardGroundTint(ctx, S, view) {
       const tc = clampToArena(hazard.strikeX, hazard.strikeY);
       const tp = projectIso(tc.x, tc.y, view);
       ctx.strokeStyle = 'rgba(191,227,255,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
-      ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 58, 29, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 58, 29, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = 'rgba(191,227,255,0.10)';
       ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 58, 29, 0, 0, Math.PI * 2); ctx.fill();
     }
