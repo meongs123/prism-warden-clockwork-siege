@@ -125,7 +125,9 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
         if (!bossSeen) { bossSeen = true; spawnGrazeKills = s.grazeKills; log(`BOSS SPAWN wave=${s.wave} hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} grazeKillsAtSpawn=${spawnGrazeKills}`); }
         const grazeActive = s.floaters.some((f) => f.includes('GRAZE')) || s.multiplier >= 4 || s.grazeKills > spawnGrazeKills;
         const coverDeluxe = s.overdriveT > 0 || (s.grazeCharge >= 30 && s.multiplier >= 4);
-        const composed = s.px <= 620 && s.py >= 480 && s.enemies.length >= 5;
+        // v2.2 composition: Warden lower-left of the boss with the 4 swarm
+        // adds around (4 adds + boss + Warden = 6 figures on screen).
+        const composed = s.px <= 620 && s.py >= 480 && s.enemies.length >= 4;
         if (!shot01 && grazeActive) {
           const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
           R.shots['01-cover-combat'] = sh;
@@ -188,13 +190,16 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
         const add = !shot01Deluxe ? (nearestEnemy(s, ['swarm', 'dasher'])) : null;
         if (add && add.dist < 220) {
           await driveBot(page, held, { tx: add.x, ty: add.y, ax: add.x, ay: add.y, fire: add.dist < 150 });
-        } else if (!shot01Composed) {
-          // v2.2 composition hunt: hold the lower-left of the arena while
-          // pouring fire into the boss, so the cover frames Warden (lower-
-          // left, Overdrive on) vs Overlord (centre-right) like the concept.
+        } else if (!shot01Composed && (s.overdriveT > 0 || (s.grazeCharge >= 30 && s.multiplier >= 4))) {
+          // v2.2 composition hunt (run-1 lesson): hold the lower-left ONLY
+          // while a deluxe moment is live — and keep MOVING on a wide
+          // ellipse, or the boss's aimed fan pins a stationary target (the
+          // run-1 bot stood near-still at the anchor and died in 7s).
+          // Outside deluxe moments the circular orbit (v2.1-proven, kills
+          // the boss) keeps the bot alive for the victory.
           const t = Date.now() / 1000;
-          const tx = Math.max(120, Math.min(1160, s.boss.x - 250 + Math.cos(t * 0.5) * 60));
-          const ty = Math.max(180, Math.min(630, s.boss.y + 330 + Math.sin(t * 0.5) * 50));
+          const tx = Math.max(120, Math.min(1160, s.boss.x - 250 + Math.cos(t * 0.7) * 140));
+          const ty = Math.max(180, Math.min(630, s.boss.y + 330 + Math.sin(t * 0.7) * 110));
           const bossDist = Math.hypot(s.boss.x - s.px, s.boss.y - s.py);
           if (bossDist < 130 && s.dashCd <= 0 && Date.now() - lastDashAt > 1300) {
             await page.keyboard.press('Space'); lastDashAt = Date.now();
