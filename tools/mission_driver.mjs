@@ -9,7 +9,10 @@
 //                            floater visible, or multiplier >= x4, or a graze
 //                            kill landed during the boss fight)
 //      02-field-guide.jpg   (G overlay open mid-game, fixed UI)
-//      03-boss-wave.jpg     (boss fight, phase >= 2 — the late-wave moment)
+//      03-boss-wave.jpg     (v2.2: the SIEGE BROKEN climax — WAVE 5 VICTORY
+//                            +5,000 banner live after the boss kill; safety net:
+//                            a phase>=2 shot when the boss is near death,
+//                            re-taken by the victory moment if it lands)
 //      04-gameover-scores.jpg (game over + high scores, the loss)
 //  - WIN shot: the game is endless (no victory state in gameLoop.js); if a
 //    victory mode ever appears after the boss kill it is captured to the
@@ -53,7 +56,7 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
     log(`run started wave=${s.wave}`);
 
     let lastWave = 1, bossSeen = false, bossKilled = false, passive = false;
-    let shot01 = false, shot01Deluxe = false, shot02 = false, shot03 = false;
+    let shot01 = false, shot01Deluxe = false, shot01Composed = false, shot02 = false, shot03 = false, shot03Victory = false;
     let lastDashAt = 0, spawnGrazeKills = 0, victoryChecked = false, prev = null;
     R.victoryState = null; R.winShot = null;
     while (Date.now() - R._t0 < BUDGET_MS) {
@@ -97,37 +100,58 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
         await page.keyboard.press('KeyG'); await sleep(300);
       }
 
-      // --- boss: cover (01, graze active) + late moment (03, phase >= 2) ---
+      // --- shot 03 (v2.2): the SIEGE BROKEN climax — WAVE 5 VICTORY +5,000
+      // banner live (victoryT > 0, 2.8s window after the Wave 5 boss kill).
+      // Safety net: a phase>=2 shot when the boss is near death (hp<300),
+      // re-taken by the victory moment if it lands — so a 03 always exists
+      // even if the player dies a heartbeat after the kill.
+      if (s.victoryT > 0 && !shot03Victory) {
+        const sh3 = await saveShot(page, path.join(SHOT_DIR, '03-boss-wave'));
+        R.shots['03-boss-wave'] = sh3;
+        shot03 = true; shot03Victory = true;
+        log(`shot 03-boss-wave VICTORY: ${sh3.file} ${sh3.bytes} bytes (SIEGE BROKEN banner live, victoryT=${s.victoryT} score=${s.score} wave=${s.wave})`);
+      }
+
+      // --- boss: cover (01, graze active) + late moment (03 safety, phase >= 2, hp < 300) ---
       // Cover quality ladder: (1) any graze-active moment, (2) UPGRADE to an
       // Overdrive moment (gold aura + pulsing badge + OVERDRIVE text) or a
-      // gold charge bar (charge >= 30, the gold-fill threshold in
-      // grazeHud.js) + big badge, if one arrives later in
+      // gold charge bar (charge >= 30) + big badge, if one arrives later in
       // the same fight — the file is re-taken, still one real-play frame.
+      // (3) v2.2 COMPOSITION: re-take once more when the Warden is in the
+      // lower-left of the arena (world px<=620, py>=480 — screen lower-left
+      // of the boss) with 5+ enemies around, so the cover reads
+      // hero-bottom-left vs overlord-centre-right like the concept.
       if (s.boss) {
         if (!bossSeen) { bossSeen = true; spawnGrazeKills = s.grazeKills; log(`BOSS SPAWN wave=${s.wave} hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} grazeKillsAtSpawn=${spawnGrazeKills}`); }
         const grazeActive = s.floaters.some((f) => f.includes('GRAZE')) || s.multiplier >= 4 || s.grazeKills > spawnGrazeKills;
         const coverDeluxe = s.overdriveT > 0 || (s.grazeCharge >= 30 && s.multiplier >= 4);
+        const composed = s.px <= 620 && s.py >= 480 && s.enemies.length >= 5;
         if (!shot01 && grazeActive) {
           const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
           R.shots['01-cover-combat'] = sh;
-          shot01 = true; shot01Deluxe = coverDeluxe;
-          log(`shot 01-cover-combat: ${sh.file} ${sh.bytes} bytes (COVER boss+graze: boss hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} mult=x${s.multiplier} charge=${s.grazeCharge} overdriveT=${s.overdriveT} grazeKills=${s.grazeKills} floaters=${JSON.stringify(s.floaters.slice(0, 3))})`);
+          shot01 = true; shot01Deluxe = coverDeluxe; shot01Composed = composed;
+          log(`shot 01-cover-combat: ${sh.file} ${sh.bytes} bytes (COVER boss+graze: boss hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} mult=x${s.multiplier} charge=${s.grazeCharge} overdriveT=${s.overdriveT} grazeKills=${s.grazeKills} px=${s.px} py=${s.py} enemies=${s.enemies.length} composed=${composed} floaters=${JSON.stringify(s.floaters.slice(0, 3))})`);
         } else if (shot01 && !shot01Deluxe && coverDeluxe && s.boss) {
           const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
           R.shots['01-cover-combat'] = sh;
-          shot01Deluxe = true;
-          log(`shot 01-cover-combat RE-TAKEN (deluxe): ${sh.file} ${sh.bytes} bytes (overdriveT=${s.overdriveT} charge=${s.grazeCharge} mult=x${s.multiplier} phase=${s.boss.phase})`);
+          shot01Deluxe = true; shot01Composed = composed;
+          log(`shot 01-cover-combat RE-TAKEN (deluxe): ${sh.file} ${sh.bytes} bytes (overdriveT=${s.overdriveT} charge=${s.grazeCharge} mult=x${s.multiplier} phase=${s.boss.phase} px=${s.px} py=${s.py} composed=${composed})`);
+        } else if (shot01 && shot01Deluxe && !shot01Composed && coverDeluxe && composed && s.boss) {
+          const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
+          R.shots['01-cover-combat'] = sh;
+          shot01Composed = true;
+          log(`shot 01-cover-combat RE-TAKEN (composed): ${sh.file} ${sh.bytes} bytes (warden lower-left px=${s.px} py=${s.py} enemies=${s.enemies.length} overdriveT=${s.overdriveT} mult=x${s.multiplier})`);
         }
-        if (!shot03 && s.boss.phase >= 2) {
+        if (!shot03 && s.boss.phase >= 2 && s.boss.hp < 300) {
           const sh = await saveShot(page, path.join(SHOT_DIR, '03-boss-wave'));
           R.shots['03-boss-wave'] = sh;
           shot03 = true;
-          log(`shot 03-boss-wave: ${sh.file} ${sh.bytes} bytes (boss hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} enemies=${s.enemies.length})`);
+          log(`shot 03-boss-wave SAFETY (phase>=2, boss near death): ${sh.file} ${sh.bytes} bytes (boss hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} enemies=${s.enemies.length}) — re-taken by the victory moment if it lands`);
         }
-        if (shot01 && shot03 && !passive) {
+        if (shot01 && (shot03Victory || (bossKilled && shot03)) && !passive) {
           passive = true;
           await releaseAllKeys(page, held);
-          log('boss + cover documented — going passive (no input) to reach game over');
+          log('boss + cover + victory documented — going passive (no input) to reach game over');
         }
       }
       if (!s.boss && bossSeen && !bossKilled && s.wave >= 6) {
@@ -148,10 +172,10 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
         }
         // Boss gone with a shot still missing: no more boss to shoot — stop
         // hunting it and go passive toward game over instead.
-        if ((!shot01 || !shot03) && !passive) {
+        if ((!shot01 || !shot03Victory) && !passive) {
           passive = true;
           await releaseAllKeys(page, held);
-          log(`boss dead with shot01=${shot01} shot03=${shot03} — going passive (cover/boss shot MISSED this run)`);
+          log(`boss dead with shot01=${shot01} shot03Victory=${shot03Victory} shot03safety=${shot03} — going passive (victory/cover shot MISSED this run)`);
         }
       }
       if (passive) { await sleep(1000); continue; } // no input: let the siege kill us
@@ -164,6 +188,18 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
         const add = !shot01Deluxe ? (nearestEnemy(s, ['swarm', 'dasher'])) : null;
         if (add && add.dist < 220) {
           await driveBot(page, held, { tx: add.x, ty: add.y, ax: add.x, ay: add.y, fire: add.dist < 150 });
+        } else if (!shot01Composed) {
+          // v2.2 composition hunt: hold the lower-left of the arena while
+          // pouring fire into the boss, so the cover frames Warden (lower-
+          // left, Overdrive on) vs Overlord (centre-right) like the concept.
+          const t = Date.now() / 1000;
+          const tx = Math.max(120, Math.min(1160, s.boss.x - 250 + Math.cos(t * 0.5) * 60));
+          const ty = Math.max(180, Math.min(630, s.boss.y + 330 + Math.sin(t * 0.5) * 50));
+          const bossDist = Math.hypot(s.boss.x - s.px, s.boss.y - s.py);
+          if (bossDist < 130 && s.dashCd <= 0 && Date.now() - lastDashAt > 1300) {
+            await page.keyboard.press('Space'); lastDashAt = Date.now();
+          }
+          await driveBot(page, held, { tx, ty, ax: s.boss.x, ay: s.boss.y, fire: true });
         } else {
           const t = Date.now() / 1000;
           const tx = Math.max(120, Math.min(1160, s.boss.x + Math.cos(t * 0.55) * 260));
@@ -189,13 +225,13 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
     const end = await state(page);
     R.endState = end ? { mode: end.mode, wave: end.wave, score: end.score, lives: end.lives, credits: end.credits, highScores: end.highScores } : null;
     R.bossSeen = bossSeen; R.bossKilled = bossKilled;
-    R.shotsTaken = { cover: shot01, guide: shot02, boss: shot03, gameover: !!R.shots['04-gameover-scores'] };
+    R.shotsTaken = { cover: shot01, coverDeluxe: shot01Deluxe, coverComposed: shot01Composed, guide: shot02, boss: shot03, bossVictory: shot03Victory, gameover: !!R.shots['04-gameover-scores'] };
     mergeC(C);
     await page.close();
 
     step('reached wave 5 boss', bossSeen, bossSeen ? 'boss spawn observed' : `max wave reached=${lastWave}`);
     step('cover shot 01 = Wave 5 boss + GRAZE ACTIVE', shot01, shot01 ? `${JSON.stringify(R.shots['01-cover-combat'])} deluxe(overdrive/gold-charge)=${shot01Deluxe}` : 'no graze-active moment captured during boss fight');
-    step('boss late moment documented (shot 03, phase >= 2)', shot03, shot03 ? JSON.stringify(R.shots['03-boss-wave']) : 'no phase>=2 shot');
+    step('boss victory moment documented (shot 03 = SIEGE BROKEN banner)', shot03Victory, shot03Victory ? JSON.stringify(R.shots['03-boss-wave']) : (shot03 ? `ONLY safety shot (phase>=2, hp<300) — victory banner window missed: ${JSON.stringify(R.shots['03-boss-wave'])}` : 'no phase>=2 or victory shot'));
     step('victory state check after boss kill', true, R.victoryState ? `mode after boss kill=${R.victoryState} (no victory state = endless game; WIN shot ${R.winShot ? 'captured' : 'not applicable'})` : 'boss kill not observed in this run — victory state unverified here');
     step('live game over reached', end?.mode === 'gameover', end ? `score=${end.score} wave=${end.wave} highScores=${JSON.stringify(end.highScores)}` : 'no end state');
     step('game-over screenshot taken', !!R.shots['04-gameover-scores'], R.shots['04-gameover-scores'] ? `${R.shots['04-gameover-scores'].file} ${R.shots['04-gameover-scores'].bytes} bytes` : 'missing');

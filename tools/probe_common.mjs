@@ -84,6 +84,7 @@ export async function state(page) {
       parryT: +(S.parryT || 0).toFixed(3), parryCd: +(S.parryCd || 0).toFixed(2),
       invulnT: +(S.invulnT || 0).toFixed(2), fireCd: +(S.fireCd || 0).toFixed(2),
       grazeCharge: S.grazeCharge ?? 0, overdriveT: +(S.overdriveT || 0).toFixed(2),
+      victoryT: +(S.victoryT || 0).toFixed(2), siegeBroken: !!S.siegeBroken,
       time: +(S.time || 0).toFixed(2),
       guideOpen: !!S.guideOpen, highScores: [...(S.highScores || [])],
       floaters: (S.floaters || []).map((f) => f.text),
