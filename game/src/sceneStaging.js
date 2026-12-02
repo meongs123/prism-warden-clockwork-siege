@@ -16,23 +16,37 @@ export function stageScene(name, S, rng, startGame) {
   else if (name === 'guide') stageGuideScene(S, rng);
 }
 
-/** Cover: Wave 3 mid-fight, multiplier x4, floaters and a storm telegraph live. */
+/** Cover: Wave 5 boss fight at the ×8 peak — the Colossus at phase 2, a
+ * raider dying inside the Graze Ring, multiplier badge x8, HUD readable. */
+// COVER: Wave 5 boss + graze ×8 — close-range graze ring doubles points toward the ×8 multiplier.
 function stageCoverScene(S, rng, startGame) {
   startGame();
-  S.wave = 3; S.score = 2840; S.chain = 12; S.multiplier = 4;
+  S.wave = 5; S.score = 12480; S.chain = 24; S.multiplier = 8;
+  S.grazeKills = 16; S.lives = 3; S.credits = 3;
   S.warden.hp = 78; S.player.x = 640; S.player.y = 480;
-  S.hazard = { kind: 'storm', t: 1.2, strikeT: 0, strikeX: 820, strikeY: 300, telegraphT: 0.5 };
-  spawnWaveEnemies(S, rng, 3);
-  for (const e of S.enemies) { e.x = 420 + rng() * 460; e.y = 210 + rng() * 320; }
+  S.hazard = { kind: 'surge', t: 0.6, strikeT: 0, strikeX: 0, strikeY: 0, telegraphT: 0 };
+  spawnBoss(S, 5);
+  S.boss.hp = Math.round(S.boss.maxHp * 0.55);
+  S.boss.phase = 2;
+  spawnWaveEnemies(S, rng, 5);
+  S.enemies = S.enemies.slice(0, 5);
+  // Fixed formation (no clock, no unseeded random): the first raider dies
+  // inside the Graze Ring — 64 world units from the player, inside the
+  // 110-unit ring — so the dashed ring, the graze floater and the burst
+  // all read as one close-range graze kill at the ×8 peak.
+  const spots = [[600, 430], [420, 300], [880, 320], [520, 240], [780, 600]];
+  S.enemies.forEach((e, i) => { e.x = spots[i][0]; e.y = spots[i][1]; });
   S.shots.push(
-    { x: 640, y: 460, vx: 420, vy: -420, from: 'player' },
-    { x: 660, y: 450, vx: 300, vy: -520, from: 'player' },
-    { x: 500, y: 260, vx: -160, vy: 240, from: 'enemy' },
+    { x: 640, y: 460, vx: 0, vy: -520, from: 'player' },
+    { x: 620, y: 462, vx: -120, vy: -500, from: 'player' },
+    { x: 660, y: 462, vx: 120, vy: -500, from: 'player' },
+    { x: 640, y: 240, vx: -300, vy: 300, from: 'enemy' },
+    { x: 640, y: 240, vx: 300, vy: 300, from: 'enemy' },
   );
-  addFloater(S, 700, 300, '+400 GRAZE x4', '#ff9f1c');
-  addFloater(S, 520, 340, '+150 COUNTER DASH', '#7ee081');
-  addFloater(S, 860, 260, '+120', '#ffe66d');
-  spawnKillBurst(S, 760, 320, '#ff5d8f', 16);
+  addFloater(S, 600, 400, '+800 GRAZE x8', '#ff9f1c');
+  addFloater(S, 278, 708, 'PHASE 2', '#ff3b30');
+  addFloater(S, 880, 290, '+240', '#ffe66d');
+  spawnKillBurst(S, 600, 430, '#ff9f1c', 22);
 }
 
 /** Boss: Wave 5, the Colossus at phase 2 under a surge hazard, adds in play. */
