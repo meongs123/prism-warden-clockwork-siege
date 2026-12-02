@@ -55,17 +55,19 @@ function seededSpeckleRng(seed) {
   };
 }
 function buildProceduralFloorTexture() {
-  // Bright marble + bronze tiles (v2.2): warm tan marble, bronze inlay,
-  // gold rivets — the floor reads as a sunlit courtyard, not a dark slab.
+  // Bright marble + bronze tiles: warm tan marble, bronze inlay, gold rivets.
   const size = 512, tile = 64, c = document.createElement('canvas');
   c.width = size; c.height = size;
   const g = c.getContext('2d');
   g.fillStyle = '#b39b6d'; g.fillRect(0, 0, size, size);
+  const tones = ['#bda878', '#a89468', '#c4ad7d', '#9d8659'];
   for (let ty = 0; ty < size / tile; ty++) {
     for (let tx = 0; tx < size / tile; tx++) {
-      g.fillStyle = (tx + ty) % 2 === 0 ? '#bda878' : '#a89468'; g.fillRect(tx * tile, ty * tile, tile, tile);
-      g.strokeStyle = 'rgba(90,60,20,0.35)'; g.lineWidth = 2; g.strokeRect(tx * tile + 4, ty * tile + 4, tile - 8, tile - 8);
-      g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 1; g.strokeRect(tx * tile + 8, ty * tile + 8, tile - 16, tile - 16);
+      g.fillStyle = tones[(tx * 7 + ty * 13) % 4]; g.fillRect(tx * tile, ty * tile, tile, tile);
+      g.strokeStyle = 'rgba(90,60,20,0.16)'; g.lineWidth = 1.5; g.strokeRect(tx * tile + 3, ty * tile + 3, tile - 6, tile - 6);
+      g.strokeStyle = 'rgba(255,240,200,0.20)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(tx * tile + 8, ty * tile + 44); g.quadraticCurveTo(tx * tile + 30, ty * tile + 20, tx * tile + 56, ty * tile + 36); g.stroke();
+      g.beginPath(); g.moveTo(tx * tile + 6, ty * tile + 18); g.quadraticCurveTo(tx * tile + 34, ty * tile + 44, tx * tile + 58, ty * tile + 12); g.stroke();
       g.fillStyle = 'rgba(255,220,140,0.55)';
       for (const [rx, ry] of [[10, 10], [tile - 10, 10], [10, tile - 10], [tile - 10, tile - 10]]) { g.beginPath(); g.arc(tx * tile + rx, ty * tile + ry, 2.5, 0, Math.PI * 2); g.fill(); }
       g.strokeStyle = 'rgba(120,80,20,0.35)';
@@ -80,14 +82,13 @@ function buildProceduralFloorTexture() {
   }
   return c;
 }
-// ---------- FORTRESS BACKDROP (v2.3) ----------
-// Screen-space stonework: warm sky, wall + towers, clock tower, iron fence,
-// lantern pillars with gargoyles, dark tree silhouettes framing the top
-// corners, flagstone courtyard, monumental gears turning on S.time.
+// ---------- FORTRESS BACKDROP (v2.3): screen-space stonework ----------
+// Warm sky, wall + towers, clock tower, iron fence, lantern pillars with
+// gargoyles, dark tree silhouettes framing the top corners, flagstone
+// courtyard, monumental gears turning on S.time.
 function drawFortressBackdrop(ctx, S, view) {
   const w = view.w, h = view.h, t = S.time || 0;
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#eedcae'); sky.addColorStop(0.35, '#d9bd85'); sky.addColorStop(1, '#8a6a44'); ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  const sky = ctx.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#eedcae'); sky.addColorStop(0.35, '#d9bd85'); sky.addColorStop(1, '#8a6a44'); ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
   // Sun glow, top-right, warm.
   const sun = ctx.createRadialGradient(1080, 60, 10, 1080, 60, 260);
   sun.addColorStop(0, 'rgba(255,244,200,0.85)'); sun.addColorStop(1, 'rgba(255,244,200,0)');
@@ -103,8 +104,8 @@ function drawFortressBackdrop(ctx, S, view) {
   ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 0, w, 150);
   ctx.fillStyle = '#8a6a44'; ctx.fillRect(0, 138, w, 12); ctx.fillStyle = '#c9ab72'; ctx.fillRect(0, 0, w, 6);
   ctx.strokeStyle = 'rgba(60,40,16,0.4)'; ctx.lineWidth = 2;
-  for (let y = 24; y < 140; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-  for (let x = 0; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x + 32, 28); ctx.lineTo(x + 32, 138); ctx.stroke(); }
+  for (let y = 24; y < h; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  for (let x = 0; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x + 32, 28); ctx.lineTo(x + 32, h); ctx.stroke(); }
   for (let x = 0; x < w; x += 48) { ctx.fillStyle = '#a8895e'; ctx.fillRect(x, 0, 30, 22); ctx.fillStyle = '#c9ab72'; ctx.fillRect(x, 0, 30, 5); }
   // Round tower, right (x~1100..1220): drum + conical roof + lit window.
   ctx.fillStyle = '#9a7a50'; ctx.fillRect(1108, 0, 112, 150);
@@ -146,7 +147,7 @@ function drawFortressBackdrop(ctx, S, view) {
     ctx.beginPath(); ctx.moveTo(gx + 5, 190); ctx.lineTo(gx + 8, 184); ctx.lineTo(gx + 2, 189); ctx.closePath(); ctx.fill();
   }
   // Flagstone courtyard, bottom: big warm slabs + grout.
-  ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 540, w, 180); ctx.strokeStyle = 'rgba(60,40,16,0.45)'; ctx.lineWidth = 3;
+  ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 540, w, 180); ctx.strokeStyle = 'rgba(60,40,16,0.28)'; ctx.lineWidth = 2;
   for (let y = 540; y < h; y += 46) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
   for (let x = 0; x < w; x += 118) { const off = (Math.floor(x / 118) % 2) * 59; ctx.beginPath(); ctx.moveTo(x + off, 540); ctx.lineTo(x + off, h); ctx.stroke(); }
   ctx.fillStyle = 'rgba(255,220,140,0.18)'; ctx.fillRect(0, 540, w, 8);
@@ -170,8 +171,7 @@ function drawTexturedArenaFloor(ctx, S, view) {
   ctx.save(); traceDiamondPath(ctx, corners); ctx.clip();
   ctx.fillStyle = ctx.createPattern(cachedFloorTexture, 'repeat');
   ctx.fillRect(0, 0, view.w, view.h);
-  // Ornate rose-window medallion at the arena heart (v2.3): concentric
-  // gold rings + 8 radial spokes + a glowing hub — the floor's centrepiece.
+  // Ornate rose-window medallion at the arena heart: rings + spokes + hub.
   ctx.strokeStyle = 'rgba(212,175,105,0.6)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 118, 42, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = 'rgba(212,175,105,0.3)'; ctx.lineWidth = 1.5;

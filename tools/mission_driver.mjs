@@ -157,7 +157,10 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
           R.shots['01-cover-combat'] = sh;
           shot01Deluxe = true; shot01Composed = composed;
           log(`shot 01-cover-combat RE-TAKEN (deluxe): ${sh.file} ${sh.bytes} bytes (overdriveT=${s.overdriveT} charge=${s.grazeCharge} mult=x${s.multiplier} phase=${s.boss.phase} px=${s.px} py=${s.py} composed=${composed})`);
-        } else if (shot01 && shot01Deluxe && !shot01Composed && coverDeluxe && composed && s.boss) {
+        } else if (shot01 && !shot01Composed && composed && s.boss && (coverDeluxe || s.multiplier >= 2)) {
+          // v2.3: a composed frame upgrades the cover even outside the
+          // deluxe window — composition (hero lower-left, 6 adds, core
+          // visible) outranks the aura; the graze ring still shows.
           const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
           R.shots['01-cover-combat'] = sh;
           shot01Composed = true;
@@ -227,13 +230,13 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
         const add = !shot01Deluxe ? (nearestEnemy(s, ['swarm', 'dasher'])) : null;
         if (add && add.dist < 220) {
           await driveBot(page, held, { tx: add.x, ty: add.y, ax: add.x, ay: add.y, fire: add.dist < 150 });
-        } else if (!shot01Composed && (s.overdriveT > 0 || (s.grazeCharge >= 30 && s.multiplier >= 4))) {
-          // v2.2 composition hunt (run-1 lesson): hold the lower-left ONLY
-          // while a deluxe moment is live — and keep MOVING on a wide
-          // ellipse, or the boss's aimed fan pins a stationary target (the
-          // run-1 bot stood near-still at the anchor and died in 7s).
-          // Outside deluxe moments the circular orbit (v2.1-proven, kills
-          // the boss) keeps the bot alive for the victory.
+        } else if (!shot01Composed && (s.overdriveT > 0 || (s.grazeCharge >= 30 && s.multiplier >= 4) || s.enemies.length >= 6)) {
+          // v2.3 composition hunt: hold the lower-left while a deluxe
+          // moment is live OR the scene is dense (6+ adds) — and keep
+          // MOVING on a wide ellipse, or the boss's aimed fan pins a
+          // stationary target (run-1 bot stood near-still and died in 7s).
+          // Otherwise the circular orbit (v2.1-proven, kills the boss)
+          // keeps the bot alive for the victory.
           const t = Date.now() / 1000;
           const tx = Math.max(120, Math.min(1160, s.boss.x - 250 + Math.cos(t * 0.7) * 140));
           const ty = Math.max(180, Math.min(630, s.boss.y + 330 + Math.sin(t * 0.7) * 110));

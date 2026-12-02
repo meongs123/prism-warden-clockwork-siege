@@ -255,6 +255,10 @@
     L(g, 0, -20, 2, -48, '#5a4028', 4); L(g, 2, -48, -8, -58, '#5a4028', 2.5); L(g, 2, -48, 12, -58, '#5a4028', 2.5);
     E(g, -38, -50, 4, 3, '#c97e1e', '#0b0d12', 1); E(g, 38, -52, 4, 3, '#c97e1e', '#0b0d12', 1);
     E(g, 12, -58, 4, 3, '#c97e1e', '#0b0d12', 1); E(g, -8, -58, 3.5, 2.5, '#8a5a12', '#0b0d12', 1);
+    // Leaf canopy over the bare branch tips (v2.3): layered dark-green
+    // crowns + sunlit tips — a real tree, not winter sticks.
+    E(g, -26, -52, 17, 11, '#2a4a22', '#0b0d12', 1.5); E(g, 24, -54, 17, 11, '#2a4a22', '#0b0d12', 1.5); E(g, 0, -63, 19, 12, '#35682a', '#0b0d12', 1.5);
+    E(g, -14, -58, 9, 6, '#4a8a34', null, 0); E(g, 14, -60, 9, 6, '#4a8a34', null, 0); E(g, 0, -69, 8, 5, '#6ab04a', null, 0);
   }
 
   // ---------- GEAR: standalone clockwork gear (spins via drawGear) --------
