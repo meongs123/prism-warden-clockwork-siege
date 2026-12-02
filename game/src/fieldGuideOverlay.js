@@ -16,10 +16,17 @@ const GUIDE_ENEMIES_FALLBACK = [
   { kind: 'swarm', name: 'SWARM', color: '#ffb020', trait: 'Fast pack of three. Weak alone, deadly together.', counter: 'PULSE — one shockwave sweeps the pack.' },
   { kind: 'dasher', name: 'DASHER', color: '#2ee6d6', trait: 'Telegraphs, then lunges in a straight line.', counter: 'GRAZE — kill it inside the Graze Ring.' },
   { kind: 'shielder', name: 'SHIELDER', color: '#8b7bff', trait: 'Front shield blocks every shot.', counter: 'FLANK — circle round and shoot its back.' },
-  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', trait: 'Long thin shots from the arena edge.', counter: 'RUSH — dash in before it locks on.' },
+  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', trait: 'Long thin shots from the arena edge.', counter: 'RUSH — kill it while your dash is active.' },
   { kind: 'bomber', name: 'BOMBER', color: '#ff3b30', trait: 'Walks to the core and detonates.', counter: 'RANGE — pop it from far away.' },
 ];
-/** Guide rows from the single source (window.COUNTER_TABLE); fallback above. */
+/** Guide rows from the single source (window.COUNTER_TABLE); fallback above.
+ * SNIPER text override (v2.2): the counter is a kill landed WHILE dashing
+ * (killMethodFor: dashT > 0 at the killing blow) — dash never resets the
+ * sniper's aimT, so "break its lock-on" is misleading. The table itself
+ * (counterMatrix.js) is not touched; only this display string is honest. */
+const TIP_OVERRIDE = {
+  sniper: 'Kill it while your dash is active — a dashing shot counts as RUSH.',
+};
 function guideRows() {
   const table = window.COUNTER_TABLE;
   if (!table) return GUIDE_ENEMIES_FALLBACK;
@@ -28,7 +35,7 @@ function guideRows() {
   return kinds.filter((k) => table[k]).map((k) => ({
     kind: k, name: table[k].name, color: table[k].color,
     trait: traits[k] || '',
-    counter: `${table[k].counter} — ${table[k].tip}`,
+    counter: `${table[k].counter} — ${TIP_OVERRIDE[k] || table[k].tip}`,
   }));
 }
 
@@ -74,7 +81,7 @@ const BOSS_PATTERNS = [
  * as isometricRenderer.js (window.PrismSprites, loaded before this file).
  * No geometric fallback: if the baker is unavailable the slot stays
  * empty rather than drawing a plain shape (standing no-geometry rule). */
-const GUIDE_MINI_SCALE = 0.17;
+const GUIDE_MINI_SCALE = 0.21; // v2.2: bigger baked-sprite miniatures (~27px) — detail must read at 768px
 function drawGuideMiniature(ctx, kind, x, y) {
   const api = window.PrismSprites;
   if (!api || typeof api.drawSprite !== 'function') return;
@@ -94,12 +101,28 @@ function drawGuidePanel(ctx, S, w, h) {
   grad.addColorStop(1, '#d9c48a');
   ctx.fillStyle = grad;
   ctx.fillRect(x, y, panelW, panelH);
+  // Aged-parchment fibre: deterministic speckle + darker worn edges.
+  for (let i = 0; i < 260; i++) {
+    const px = x + ((i * 2654435761) % 1000) / 1000 * panelW, py = y + ((i * 40503) % 1000) / 1000 * panelH;
+    ctx.fillStyle = i % 2 ? 'rgba(120,85,30,0.10)' : 'rgba(255,250,230,0.12)';
+    ctx.fillRect(px, py, 2, 2);
+  }
+  ctx.strokeStyle = 'rgba(90,60,20,0.30)'; ctx.lineWidth = 10;
+  ctx.strokeRect(x + 5, y + 5, panelW - 10, panelH - 10);
   ctx.strokeStyle = '#2b4a7a';
   ctx.lineWidth = 3;
   ctx.strokeRect(x + 10, y + 10, panelW - 20, panelH - 20);
   ctx.strokeStyle = '#8a6d2f';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x + 16, y + 16, panelW - 32, panelH - 32);
+  // Ornate iron/bronze gear ornaments at the 4 corners (baked gear sprite).
+  const api = window.PrismSprites;
+  if (api && typeof api.drawGear === 'function') {
+    try {
+      api.drawGear(ctx, x + 34, y + 34, 15, 0.4); api.drawGear(ctx, x + panelW - 34, y + 34, 15, -0.3);
+      api.drawGear(ctx, x + 34, y + panelH - 34, 15, -0.5); api.drawGear(ctx, x + panelW - 34, y + panelH - 34, 15, 0.2);
+    } catch { /* ornaments never break the frame */ }
+  }
   // Header.
   ctx.textAlign = 'center';
   ctx.fillStyle = '#2b2118';

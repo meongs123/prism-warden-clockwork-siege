@@ -11,12 +11,12 @@
 
 const ARENA_CENTRE = 400;
 const LIGHT_ISO_X = 0.72;
-const LIGHT_ISO_Y = 0.36;
+const LIGHT_ISO_Y = 0.42; // v2.2: matches isometricRenderer projectIso
 
 function projectLightCentre(ctx, S) {
   const view = { w: ctx.canvas.width, h: ctx.canvas.height };
   const cx = view.w / 2;
-  const top = view.h * 0.24; // matches isometricRenderer projectIso
+  const top = view.h * 0.28; // matches isometricRenderer projectIso
   const wx = S.warden && typeof S.warden.x === 'number' ? S.warden.x : ARENA_CENTRE;
   const wy = S.warden && typeof S.warden.y === 'number' ? S.warden.y : ARENA_CENTRE;
   return {
@@ -34,8 +34,8 @@ function drawWarmCrystalLight(ctx, S, centre) {
     : 1;
   const flicker = 1 + Math.sin((S.time || 0) * 2.6) * 0.03
     + Math.sin((S.time || 0) * 7.1) * 0.015;
-  const radius = 340 * flicker;
-  const warmAlpha = 0.34 + (1 - hpRatio) * 0.1; // light flares as the crystal hurts
+  const radius = 460 * flicker; // v2.2: wider warm pool — golden-hour light, not a dark cellar
+  const warmAlpha = 0.38 + (1 - hpRatio) * 0.1; // light flares as the crystal hurts
   const grad = ctx.createRadialGradient(centre.x, centre.y, 20, centre.x, centre.y, radius);
   grad.addColorStop(0, `rgba(255, 214, 130, ${warmAlpha})`);
   grad.addColorStop(0.45, 'rgba(255, 170, 90, 0.16)');
@@ -57,24 +57,25 @@ function drawWarmCrystalLight(ctx, S, centre) {
 }
 
 function drawDarkArenaFog(ctx, S, centre) {
-  // Darkness closes in from the edges; the lit centre stays readable.
+  // Warm dusk shadow at the edges (v2.2: much lighter + warm, not black void).
   // Boss fights push the fog closer (higher tension).
-  const fogStrength = S.boss ? 0.62 : 0.5;
+  const fogStrength = S.boss ? 0.4 : 0.3;
   const grad = ctx.createRadialGradient(
     centre.x, centre.y, 130,
     centre.x, centre.y, Math.max(centre.w, centre.h) * 0.72,
   );
-  grad.addColorStop(0, 'rgba(4, 5, 10, 0)');
-  grad.addColorStop(0.55, `rgba(4, 5, 10, ${fogStrength * 0.55})`);
-  grad.addColorStop(1, `rgba(4, 5, 10, ${fogStrength})`);
+  grad.addColorStop(0, 'rgba(30, 18, 8, 0)');
+  grad.addColorStop(0.55, `rgba(30, 18, 8, ${fogStrength * 0.55})`);
+  grad.addColorStop(1, `rgba(30, 18, 8, ${fogStrength})`);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, centre.w, centre.h);
-  // Cool blue rim light from the top edge, a faint counterpoint to the warm core.
-  const rim = ctx.createLinearGradient(0, 0, 0, centre.h * 0.3);
-  rim.addColorStop(0, 'rgba(90, 140, 255, 0.10)');
-  rim.addColorStop(1, 'rgba(90, 140, 255, 0)');
-  ctx.fillStyle = rim;
-  ctx.fillRect(0, 0, centre.w, centre.h * 0.3);
+  // Golden sunlight wash from the top edge (v2.2): the whole scene sits in
+  // warm afternoon light instead of a cold blue rim.
+  const sun = ctx.createLinearGradient(0, 0, 0, centre.h * 0.35);
+  sun.addColorStop(0, 'rgba(255, 214, 130, 0.16)');
+  sun.addColorStop(1, 'rgba(255, 214, 130, 0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, centre.w, centre.h * 0.35);
 }
 
 function drawBossDangerGlow(ctx, S, centre) {

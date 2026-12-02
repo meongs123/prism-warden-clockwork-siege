@@ -17,12 +17,12 @@ const ENEMY_COUNTERS_FALLBACK = [
   { kind: 'swarm', name: 'SWARM', color: '#ffb020', weakness: 'PULSE — sweeps the pack' },
   { kind: 'dasher', name: 'DASHER', color: '#2ee6d6', weakness: 'GRAZE — kill in the ring' },
   { kind: 'shielder', name: 'SHIELDER', color: '#8b7bff', weakness: 'FLANK — shoot its back' },
-  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', weakness: 'RUSH — break its lock-on' },
+  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', weakness: 'RUSH — kill it mid-dash' },
   { kind: 'bomber', name: 'BOMBER', color: '#ff3b30', weakness: 'RANGE — pop it far away' },
 ];
 const COUNTER_PHRASES = {
   ironclad: 'shatters armour', spitter: 'reflects spit', swarm: 'sweeps the pack',
-  dasher: 'kill in the ring', shielder: 'shoot its back', sniper: 'break its lock-on',
+  dasher: 'kill in the ring', shielder: 'shoot its back', sniper: 'kill it mid-dash',
   bomber: 'pop it far away',
 };
 /** Counter rows from the single source (window.COUNTER_TABLE, set by the
@@ -254,6 +254,7 @@ function drawHazardBanner(ctx, S, w) {
 function drawGameOverScreen(ctx, S, w, h) {
   ctx.fillStyle = 'rgba(4, 5, 10, 0.82)';
   ctx.fillRect(0, 0, w, h);
+  if (window.PrismGameOverFrame?.drawFrame) { try { window.PrismGameOverFrame.drawFrame(ctx, S, w, h); } catch { /* frame never breaks the screen */ } }
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ff2e63';
   ctx.font = 'bold 52px monospace';
@@ -262,12 +263,9 @@ function drawGameOverScreen(ctx, S, w, h) {
   ctx.font = 'bold 15px monospace';
   ctx.fillText('THE CORE HAS FALLEN — THE SIEGE ENDS', w / 2, 162);
   const rows = [
-    ['FINAL SCORE', formatScoreNumber(S.score)],
-    ['WAVE REACHED', String(S.wave || 1)],
-    ['MAX CHAIN', String(S.maxChain || S.chain || 0)],
-    ['COUNTER KILLS', String(totalCounterKills(S.counterKills))],
-    ['GRAZE KILLS', String(S.grazeKills || 0)],
-    ['CREDITS', String(S.credits ?? 0)],
+    ['FINAL SCORE', formatScoreNumber(S.score)], ['WAVE REACHED', String(S.wave || 1)],
+    ['MAX CHAIN', String(S.maxChain || S.chain || 0)], ['COUNTER KILLS', String(totalCounterKills(S.counterKills))],
+    ['GRAZE KILLS', String(S.grazeKills || 0)], ['CREDITS', String(S.credits ?? 0)],
   ];
   ctx.font = 'bold 20px monospace';
   rows.forEach(([label, value], i) => {
@@ -294,13 +292,13 @@ function drawGameOverScreen(ctx, S, w, h) {
     ctx.fillStyle = i === 0 ? '#ffffff' : '#b8c4d8';
     ctx.fillText(`${i + 1}.  ${formatScoreNumber(score)}${wave}`, w / 2, 428 + i * 24);
   });
-  // Instant restart call-to-action, blinking.
-  const blink = Math.sin((S.time || 0) * 5) > -0.2;
-  if (blink) {
-    ctx.fillStyle = '#2ee6d6';
-    ctx.font = 'bold 22px monospace';
-    ctx.fillText('INSTANT RESTART — PRESS R OR CLICK', w / 2, h - 64);
-  }
+  // Instant restart call-to-action (v2.2): ALWAYS drawn on a dark gold plate.
+  // The old blink used S.time, which is FROZEN at game over — the headline
+  // could be invisible for the whole screenshot (v2.1 defect #7).
+  ctx.fillStyle = 'rgba(4,5,10,0.85)'; ctx.fillRect(w / 2 - 290, h - 84, 580, 36);
+  ctx.strokeStyle = 'rgba(255,210,122,0.7)'; ctx.lineWidth = 1.5; ctx.strokeRect(w / 2 - 290, h - 84, 580, 36);
+  ctx.fillStyle = '#2ee6d6'; ctx.font = 'bold 22px monospace';
+  ctx.fillText('INSTANT RESTART — PRESS R OR CLICK', w / 2, h - 60);
   ctx.fillStyle = '#8fa3c8';
   ctx.font = '12px monospace';
   ctx.fillText('No reload. Back in the siege in under 0.1s.', w / 2, h - 38);

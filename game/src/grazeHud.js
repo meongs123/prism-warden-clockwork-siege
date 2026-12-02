@@ -26,6 +26,8 @@ function drawBigMultiplierBadge(ctx, S, w) {
   ctx.fillStyle = mult >= 4 ? '#ff9a2e' : '#2ee6d6';
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,210,122,0.9)'; ctx.lineWidth = 1.5; // v2.2: gold outer ring
+  ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#101018';
   ctx.font = 'bold 26px monospace';
   ctx.textAlign = 'center';
@@ -62,7 +64,7 @@ function drawGrazeChargeBar(ctx, S, w) {
   }
 }
 
-/** Chain meter: fills toward the next multiplier step (12 chain = +1x). */
+/** Chain meter: fills toward the next multiplier step (28 chain = x8). */
 function drawChainMeter(ctx, S, w) {
   const chain = S.chain || 0;
   const chainFill = Math.min(1, chain / 28); // D3: cap at chain 28 = x8 (1 + floor(chain/4)), not 12 = x4.
@@ -78,7 +80,7 @@ function drawChainMeter(ctx, S, w) {
 
 const THREAT_PHRASES = {
   ironclad: 'shatters armour', spitter: 'reflects spit', swarm: 'sweeps the pack',
-  dasher: 'kill in the ring', shielder: 'shoot its back', sniper: 'break its lock-on',
+  dasher: 'kill in the ring', shielder: 'shoot its back', sniper: 'kill it mid-dash',
   bomber: 'pop it far away',
 };
 /** The first 2 distinct kinds of the pre-rolled next wave, or null when no
