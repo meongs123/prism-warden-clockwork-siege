@@ -119,13 +119,15 @@ What is *not* deterministic: live play. Without `?seed=N` the spawn RNG is seede
 - `game/src/bossController.js` — Gearheart Colossus: phases, attack patterns, HP bar
 - `game/src/comboMultiplier.js` — score, chain, ×1–×8 multiplier, Graze Ring
 - `game/src/fallbackRenderer.js` — plain-canvas painter used if a render module is absent
-- `game/src/isometricRenderer.js` — 2.5D diorama rendering
+- `game/src/isometricRenderer.js` — 2.5D diorama rendering (baked sprites)
+- `game/src/spriteDefs.js` — layered draw instructions for the 12 baked sprites (player, 7 raiders, boss, Warden Core, tree, gear)
+- `game/src/spriteBaker.js` — OffscreenCanvas HD sprite baker (128×128 per sprite, deterministic) + rotating gears
 - `game/src/lightingFx.js` — lighting, glow and screen shake
 - `game/src/arcadeHud.js` — score, lives, wave, counter strip, game-over screen
 - `game/src/fieldGuideOverlay.js` — Cabinet Field Guide overlay
 - `game/src/synthAudio.js` — 100% offline WebAudio sound effects
 
-All art is drawn in code and all sound is synthesized in the browser — an original game, no borrowed assets. Every file under `game/src/` is under 350 lines.
+All art is baked in code from layered procedural definitions — no plain geometric figures: every sprite is a multi-part real-world form (armour, gears, cloth, limbs, barrels, lenses) with 3-tone cel-shading, a dark 2px outline and a specular highlight — and all sound is synthesized in the browser. An original game, no borrowed assets. Every file under `game/src/` is under 350 lines.
 
 ## Hand-in
 

@@ -1,6 +1,13 @@
 // isometricRenderer.js — PRISM WARDEN: CLOCKWORK SIEGE
-// Renders the 2.5D angled-isometric arena diorama. All art is procedural
-// (offscreen canvas texture + vector shapes). No external assets.
+// Renders the 2.5D angled-isometric arena diorama. Every figure is a baked
+// HD sprite (spriteDefs.js + spriteBaker.js, classic scripts loaded before
+// this file): the renderer draws each with one drawImage per frame — no
+// per-frame part drawing, no plain geometric figures anywhere. Clockwork
+// enemies carry a spinning gear on top (drawEnemyGear, same game time for
+// every gear so the whole arena stays in sync). The Warden Core and the
+// dry trees are baked sprites too; shots and kill bursts are baked
+// particles ('spark' / 'ember'). The arena floor stays procedural (an
+// offscreen texture + vector inlay, not a figure).
 // WORLD COORDS (contract with gameLoop): arena is 800x800 logical units,
 // origin top-left, warden crystal at (400,400). Entities share this space:
 // player.x/y, enemies[].x/y, shots[].x/y, particles[].x/y.
@@ -8,6 +15,40 @@
 // Iso ~40 deg: sx = cx + (wx-wy)*0.72, sy = top + (wx+wy)*0.36 (centred).
 const ARENA = 800, CENTRE = 400, ISO_X = 0.72, ISO_Y = 0.36;
 let cachedFloorTexture = null, cachedFloorKey = '';
+
+/** Bake the sprite set once (the baker caches the map itself); null when
+ * the baker scripts did not load, so the game can still paint markers. */
+let spriteMap = null, spriteBakeTried = false;
+function bakedSprites() {
+  if (spriteMap) return spriteMap;
+  if (spriteBakeTried || !window.PrismSprites) return null;
+  spriteBakeTried = true;
+  try { spriteMap = window.PrismSprites.bakeSprites(); } catch { spriteMap = null; }
+  return spriteMap;
+}
+
+/** Draw one baked sprite; false when the baker is unavailable (caller then
+ * paints the last-resort marker). A sprite draw must never break a frame. */
+function drawSpriteSafe(ctx, name, x, y, scale, opts) {
+  const api = window.PrismSprites;
+  if (!api || !bakedSprites()) return false;
+  try { api.drawSprite(ctx, name, x, y, scale, opts); return true; }
+  catch { return false; }
+}
+
+/** Last-resort marker if the baker failed to load: a plain coloured disc
+ * so the game stays playable. Never used in the shipped game — the baker
+ * scripts are local and load before this file. */
+function drawFallbackMarker(ctx, x, y, radius, color) {
+  ctx.fillStyle = color || '#ffffff';
+  ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.stroke();
+}
+
+/** Draw scale per kind (1 = 128px on screen). Tuned so figures read at
+ * 768x480: boss 1.0, swarm 0.45, player 0.55 (the baker's suggestions). */
+const ENEMY_SCALE = { ironclad: 0.55, spitter: 0.5, swarm: 0.45, dasher: 0.5, shielder: 0.55, sniper: 0.5, bomber: 0.5 };
+const PLAYER_SCALE = 0.55, BOSS_SCALE = 1.0, WARDEN_SCALE = 0.9;
 
 function projectIso(wx, wy, view) {
   return { x: view.w / 2 + (wx - CENTRE - (wy - CENTRE)) * ISO_X,
@@ -91,50 +132,44 @@ function drawTexturedArenaFloor(ctx, S, view) {
   ctx.strokeStyle = 'rgba(212,175,105,0.4)'; ctx.lineWidth = 2; traceDiamondPath(ctx, corners); ctx.stroke();
 }
 
-function drawDirectionalDropShadow(ctx, x, y, rx, ry, strength) {
-  // Light comes from upper-right, so shadows fall lower-left.
-  ctx.save(); ctx.fillStyle = `rgba(0,0,0,${strength})`;
-  ctx.beginPath(); ctx.ellipse(x - rx * 0.5, y + ry * 0.7, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+/** Dry trees outside the arena diamond, in screen space (the view is a
+ * fixed 1280x720): left verge, bottom-left and bottom-right dark zones,
+ * clear of the HUD, the counters panel and the Warden bar. */
+const TREES = [{ x: 60, y: 380, s: 0.6 }, { x: 150, y: 640, s: 0.7 }, { x: 1130, y: 640, s: 0.7 }];
+function drawTrees(ctx, S) {
+  const api = window.PrismSprites;
+  if (!api || !bakedSprites()) return;
+  // Sway by hand instead of drawTreeSway: that helper forces shadow:true,
+  // and the shadow is drawn 52*scale below the anchor — correct for a
+  // 'center' anchor, but detached below the ground for a 'feet' anchor.
+  // The tree def already paints its own root shadow, so no extra shadow.
+  const lean = Math.sin(S.time || 0) * 0.05;
+  for (const t of TREES) {
+    try { api.drawSprite(ctx, 'tree', t.x, t.y, t.s, { anchor: 'feet', face: lean, shadow: false }); } catch { /* trees never break the frame */ }
+  }
 }
 
-function drawWardenCrystal(ctx, S, view) {
+function drawWardenCore(ctx, S, view) {
   const p = projectIso(CENTRE, CENTRE, view);
-  const hpRatio = S.warden ? Math.max(0, S.warden.hp / Math.max(1, S.warden.maxHp)) : 1;
-  const pulse = 1 + Math.sin((S.time || 0) * 3) * 0.04, crystalH = 92 * pulse;
-  const coreColour = hpRatio > 0.5 ? '#ffd27a' : hpRatio > 0.25 ? '#ff9a4d' : '#ff5a4d';
-  const facetColour = hpRatio > 0.5 ? '#7fe7ff' : '#b8e6ff';
-  drawDirectionalDropShadow(ctx, p.x, p.y, 46, 14, 0.5);
-  ctx.fillStyle = '#3a3f4d';
-  ctx.beginPath(); ctx.ellipse(p.x, p.y, 52, 17, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#4a5064';
-  ctx.beginPath(); ctx.ellipse(p.x, p.y - 4, 46, 14, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.translate(p.x, p.y - 10);
-  ctx.beginPath(); ctx.moveTo(0, -crystalH); ctx.lineTo(30, -crystalH * 0.35); ctx.lineTo(18, 0);
-  ctx.lineTo(-18, 0); ctx.lineTo(-30, -crystalH * 0.35); ctx.closePath();
-  const grad = ctx.createLinearGradient(0, -crystalH, 0, 0);
-  grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.45, facetColour); grad.addColorStop(1, coreColour);
-  ctx.fillStyle = grad; ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, -crystalH); ctx.lineTo(0, 0); ctx.stroke();
-  ctx.fillStyle = coreColour;
-  ctx.beginPath(); ctx.arc(0, -crystalH * 0.42, 7 * pulse, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  // Feet planted on the plinth (p.y + 6), gentle breathing pulse. The baked
+  // sprite carries its own plinth, brass ring and ground shadow; its HP
+  // colour-coding is gone — the HUD Warden bar and the light flare show
+  // the crystal's health now, the bake is static.
+  const pulse = 1 + Math.sin((S.time || 0) * 3) * 0.02;
+  if (!drawSpriteSafe(ctx, 'wardenCore', p.x, p.y + 6, WARDEN_SCALE * pulse, { anchor: 'feet' })) {
+    drawFallbackMarker(ctx, p.x, p.y - 40, 24, '#7fe7ff');
+  }
 }
 
 function drawPlayerWarden(ctx, S, view) {
   const player = S.player; if (!player) return;
-  const p = projectIsoRaised(player.x, player.y, 26, view), base = projectIso(player.x, player.y, view);
-  drawDirectionalDropShadow(ctx, base.x, base.y, 20, 7, 0.45);
-  // Clockwork warden: brass ring body, cyan visor, spinning winding key.
-  ctx.save(); ctx.translate(p.x, p.y);
-  ctx.fillStyle = '#c9a24b'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#6e5320'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = '#1b2b3a'; ctx.beginPath(); ctx.arc(0, -2, 12, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#7fe7ff'; ctx.beginPath(); ctx.arc(0, -2, 6, 0, Math.PI * 2); ctx.fill();
-  ctx.rotate((S.time || 0) * 4); ctx.strokeStyle = '#e8c96a'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, -30); ctx.stroke();
-  ctx.beginPath(); ctx.arc(-5, -32, 4, 0, Math.PI * 2); ctx.arc(5, -32, 4, 0, Math.PI * 2); ctx.stroke();
-  ctx.restore();
+  const p = projectIsoRaised(player.x, player.y, 48 * PLAYER_SCALE, view), base = projectIso(player.x, player.y, view);
+  // Face the aim: the baked warden faces +x, so mirror it when aiming left.
+  // (The player has no gear, so flipping never unseats anything.)
+  const flip = (S.aimX || 0) < player.x;
+  if (!drawSpriteSafe(ctx, 'player', p.x, p.y, PLAYER_SCALE, { anchor: 'center', shadow: true, flip })) {
+    drawFallbackMarker(ctx, p.x, p.y, 20, '#7fe7ff');
+  }
   if (typeof player.hp === 'number') { // tiny HP pips under the warden
     ctx.fillStyle = '#ff6b6b';
     for (let i = 0; i < Math.max(0, Math.ceil(player.hp)); i++) ctx.fillRect(base.x - 14 + i * 9, base.y + 12, 7, 3);
@@ -145,58 +180,6 @@ function drawPlayerWarden(ctx, S, view) {
   ctx.strokeStyle = 'rgba(46,230,214,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
   ctx.beginPath(); ctx.ellipse(base.x, base.y, 79, 40, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]); ctx.restore();
-}
-
-function drawEnemySilhouette(ctx, kind, radius, time) {
-  // Every kind: distinct silhouette + colour, readable without labels.
-  // A heavy near-black outline (OUTLINE) rims each silhouette so it still
-  // reads as a solid shape when the frame is shrunk (contact sheet /
-  // 768x480 / 300px cover test) — the flat fills alone washed into the
-  // arena floor at small sizes.
-  const OUTLINE = '#0b0d12';
-  ctx.save();
-  if (kind === 'ironclad') { // heavy grey riveted square
-    ctx.fillStyle = '#8d99ae'; ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5; ctx.strokeRect(-radius, -radius, radius * 2, radius * 2);
-    ctx.fillStyle = '#ff5a4d'; ctx.fillRect(-5, -5, 10, 10);
-  } else if (kind === 'spitter') { // magenta triangle, spits from the tip
-    ctx.fillStyle = '#e26ee5';
-    ctx.beginPath(); ctx.moveTo(0, -radius - 6); ctx.lineTo(radius, radius); ctx.lineTo(-radius, radius); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = '#2b0a2e'; ctx.beginPath(); ctx.arc(0, 2, 6, 0, Math.PI * 2); ctx.fill();
-  } else if (kind === 'swarm') { // three small amber orbs
-    ctx.fillStyle = '#ffb020';
-    for (const [ox, oy] of [[-9, 4], [9, 4], [0, -9]]) {
-      ctx.beginPath(); ctx.arc(ox, oy, 8, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5; ctx.stroke();
-    }
-    ctx.fillStyle = '#201400'; ctx.beginPath(); ctx.arc(0, -9, 3, 0, Math.PI * 2); ctx.fill();
-  } else if (kind === 'dasher') { // slim cyan dart
-    ctx.fillStyle = '#2ee6d6';
-    ctx.beginPath(); ctx.moveTo(0, -radius - 8); ctx.lineTo(radius * 0.55, radius); ctx.lineTo(0, radius * 0.45); ctx.lineTo(-radius * 0.55, radius); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4; ctx.stroke();
-  } else if (kind === 'shielder') { // violet hexagon + bright shield arc
-    ctx.fillStyle = '#8b7bff'; ctx.beginPath();
-    for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i - Math.PI / 2; const px = Math.cos(a) * radius, py = Math.sin(a) * radius; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4; ctx.stroke();
-    ctx.strokeStyle = '#c9f2ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, radius + 5, -Math.PI * 0.8, Math.PI * 0.2); ctx.stroke();
-  } else if (kind === 'sniper') { // long thin green needle + red scope eye
-    ctx.fillStyle = '#7ee081'; ctx.fillRect(-3, -radius - 10, 6, radius * 2 + 20);
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5; ctx.strokeRect(-3, -radius - 10, 6, radius * 2 + 20);
-    ctx.fillStyle = '#1d4d1f'; ctx.beginPath(); ctx.arc(0, -radius - 12, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ff2e63'; ctx.beginPath(); ctx.arc(0, -radius - 12, 2, 0, Math.PI * 2); ctx.fill();
-  } else if (kind === 'bomber') { // round red bomb + sparking fuse
-    ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5; ctx.stroke();
-    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(0, -radius); ctx.quadraticCurveTo(8, -radius - 10, 14, -radius - 6); ctx.stroke();
-    ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.arc(14, -radius - 6, Math.max(1.5, 2 + Math.sin(time * 18) * 1.5), 0, Math.PI * 2); ctx.fill();
-  } else { // unknown kind: plain white circle, never invisible
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4; ctx.stroke();
-  }
-  ctx.restore();
 }
 
 function drawThinEnemyHpBar(ctx, x, y, radius, hp, maxHp) {
@@ -223,43 +206,61 @@ function clampToArena(x, y) {
 function drawEnemiesAndBoss(ctx, S, view) {
   const list = (S.enemies || []).slice();
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y)); // painter's order: far first
+  const api = window.PrismSprites;
+  const gears = api && api.GEAR_ANCHORS ? api.GEAR_ANCHORS : null;
   for (const enemy of list) {
     const clamped = clampToArena(enemy.x, enemy.y);
-    const radius = enemy.kind === 'swarm' ? 14 : 20;
-    const p = projectIsoRaised(clamped.x, clamped.y, 18, view), base = projectIso(clamped.x, clamped.y, view);
-    drawDirectionalDropShadow(ctx, base.x, base.y, radius, radius * 0.35, 0.45);
-    ctx.save(); ctx.translate(p.x, p.y); drawEnemySilhouette(ctx, enemy.kind, radius, S.time || 0); ctx.restore();
-    drawThinEnemyHpBar(ctx, p.x, p.y, radius, enemy.hp, enemy.maxHp);
+    const scale = ENEMY_SCALE[enemy.kind] || 0.5;
+    // Raised 48*scale so the baked feet (≈ y+48) sit on the ground.
+    const p = projectIsoRaised(clamped.x, clamped.y, 48 * scale, view);
+    // Sprites face +x and never flip: the gear anchor is baked in the same
+    // frame, so flipping the sprite would unseat its gear.
+    if (!drawSpriteSafe(ctx, enemy.kind, p.x, p.y, scale, { anchor: 'center', shadow: true })) {
+      drawFallbackMarker(ctx, p.x, p.y, 20, enemy.color || '#ffffff');
+    } else if (gears && gears[enemy.kind]) {
+      // Spinning clockwork gear on top, same game time for every gear.
+      try { api.drawEnemyGear(ctx, enemy.kind, p.x, p.y, scale, S.time || 0); } catch { /* a gear must never break the frame */ }
+    }
+    drawThinEnemyHpBar(ctx, p.x, p.y, 58 * scale, enemy.hp, enemy.maxHp);
   }
   const boss = S.boss; if (!boss) return;
   const bc = clampToArena(boss.x, boss.y);
-  const radius = 46, p = projectIsoRaised(bc.x, bc.y, 40, view), base = projectIso(bc.x, bc.y, view);
-  drawDirectionalDropShadow(ctx, base.x, base.y, radius + 10, 16, 0.6);
-  // Giant clockwork boss: dark brass body, glowing core, gold eyes.
-  ctx.save(); ctx.translate(p.x, p.y);
-  ctx.fillStyle = '#5a4632'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#d4af69'; ctx.lineWidth = 4; ctx.stroke();
-  ctx.fillStyle = '#2b2118'; ctx.beginPath(); ctx.arc(0, 0, radius - 14, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff2e63'; ctx.beginPath(); ctx.arc(0, 0, 14 * (1 + Math.sin((S.time || 0) * 5) * 0.15), 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(-18, -16, 5, 0, Math.PI * 2); ctx.arc(18, -16, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  drawThinEnemyHpBar(ctx, p.x, p.y, radius, boss.hp, boss.maxHp);
+  const p = projectIsoRaised(bc.x, bc.y, 48 * BOSS_SCALE, view);
+  if (!drawSpriteSafe(ctx, 'boss', p.x, p.y, BOSS_SCALE, { anchor: 'center', shadow: true })) {
+    drawFallbackMarker(ctx, p.x, p.y, 46, '#ff2e63');
+  } else if (gears && gears.boss) {
+    try { api.drawEnemyGear(ctx, 'boss', p.x, p.y, BOSS_SCALE, S.time || 0); } catch { /* a gear must never break the frame */ }
+  }
+  drawThinEnemyHpBar(ctx, p.x, p.y, 58 * BOSS_SCALE, boss.hp, boss.maxHp);
 }
 
 function drawShotsParticlesFloaters(ctx, S, view) {
+  const api = window.PrismSprites;
   for (const shot of S.shots || []) {
     const p = projectIsoRaised(shot.x, shot.y, 14, view);
-    ctx.fillStyle = shot.from === 'enemy' ? '#ff5a8a' : '#ffe27a';
-    ctx.beginPath(); ctx.arc(p.x, p.y, shot.from === 'enemy' ? 5 : 4, 0, Math.PI * 2); ctx.fill();
+    // Baked particles: player shots spark pale, enemy shots burn ember —
+    // the kind (not a tint) carries the side, the colours are in the defs.
+    if (api && bakedSprites()) {
+      try { api.drawParticle(ctx, shot.from === 'enemy' ? 'ember' : 'spark', p.x, p.y, 4); } catch { /* trail below still shows */ }
+    } else {
+      ctx.fillStyle = shot.from === 'enemy' ? '#ff5a8a' : '#ffe27a';
+      ctx.beginPath(); ctx.arc(p.x, p.y, shot.from === 'enemy' ? 5 : 4, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.strokeStyle = 'rgba(255,226,122,0.5)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - (shot.vx || 0) * 0.03, p.y - (shot.vy || 0) * 0.03); ctx.stroke();
   }
   for (const particle of S.particles || []) {
     const p = projectIsoRaised(particle.x, particle.y, particle.z || 10, view);
-    ctx.globalAlpha = Math.max(0, Math.min(1, typeof particle.life === 'number' ? particle.life : 1));
-    ctx.fillStyle = particle.color || '#ffd27a';
-    ctx.beginPath(); ctx.arc(p.x, p.y, particle.size || 3, 0, Math.PI * 2); ctx.fill();
-    ctx.globalAlpha = 1;
+    const alpha = Math.max(0, Math.min(1, typeof particle.life === 'number' ? particle.life : 1));
+    // Bomber blasts burn ember-orange; everything else sparks.
+    if (api && bakedSprites()) {
+      try { api.drawParticle(ctx, particle.color === '#ff7b00' ? 'ember' : 'spark', p.x, p.y, particle.size || 3, null, alpha); } catch { /* skip */ }
+    } else {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = particle.color || '#ffd27a';
+      ctx.beginPath(); ctx.arc(p.x, p.y, particle.size || 3, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
   ctx.textAlign = 'center'; ctx.font = 'bold 15px monospace';
   for (const floater of S.floaters || []) { // floating damage/bonus numbers
@@ -303,7 +304,8 @@ function drawPrismRender(ctx, S, view) {
   backdrop.addColorStop(0, '#232838'); backdrop.addColorStop(1, '#07080d');
   ctx.fillStyle = backdrop; ctx.fillRect(0, 0, safeView.w, safeView.h);
   drawTexturedArenaFloor(ctx, state, safeView);
-  drawWardenCrystal(ctx, state, safeView);
+  drawTrees(ctx, state);
+  drawWardenCore(ctx, state, safeView);
   drawEnemiesAndBoss(ctx, state, safeView);
   drawPlayerWarden(ctx, state, safeView);
   drawShotsParticlesFloaters(ctx, state, safeView);

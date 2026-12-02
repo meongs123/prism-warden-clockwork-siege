@@ -16,6 +16,9 @@
 <body>
 <canvas id="game" width="1280" height="720" aria-label="Prism Warden: Clockwork Siege. Defend the crystal warden from clockwork raiders. WASD to move, click to shoot, Space to dash, right-click to parry."></canvas>
 <p id="status" role="status" aria-live="polite"></p>
+<!-- Builder B sprite baker (loads first, exposes window.PrismSprites). -->
+<script src="./src/spriteDefs.js"></script>
+<script src="./src/spriteBaker.js"></script>
 <!-- Builder B (render / lighting / HUD / field guide / audio) loads first and
      attaches window.PrismRender, PrismLight, PrismHud, PrismGuide, PrismAudio. -->
 <script src="./src/isometricRenderer.js"></script>
