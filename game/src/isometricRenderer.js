@@ -27,7 +27,7 @@ function drawFallbackMarker(ctx, x, y, radius, color) {
 // Draw scale per kind (1 = 128px). v2.3: boss 1.32 (fully in frame),
 // player 1.12 — the Warden is the cover hero now, not a mid-arena pawn.
 const ENEMY_SCALE = { ironclad: 0.6, spitter: 0.55, swarm: 0.5, dasher: 0.55, shielder: 0.6, sniper: 0.55, bomber: 0.55 };
-const PLAYER_SCALE = 1.12, BOSS_SCALE = 1.32, WARDEN_SCALE = 0.9;
+const PLAYER_SCALE = 1.12, BOSS_SCALE = 1.45, WARDEN_SCALE = 0.9;
 function projectIso(wx, wy, view) {
   return { x: view.w / 2 + (wx - CENTRE - (wy - CENTRE)) * ISO_X,
            y: view.h * 0.28 + (wx - CENTRE + (wy - CENTRE)) * ISO_Y };
@@ -56,7 +56,7 @@ function seededSpeckleRng(seed) {
 }
 function buildProceduralFloorTexture() {
   // Bright marble + bronze tiles: warm tan marble, bronze inlay, gold rivets.
-  const size = 512, tile = 64, c = document.createElement('canvas');
+  const size = 1024, tile = 128, c = document.createElement('canvas');
   c.width = size; c.height = size;
   const g = c.getContext('2d');
   g.fillStyle = '#b39b6d'; g.fillRect(0, 0, size, size);
@@ -64,10 +64,10 @@ function buildProceduralFloorTexture() {
   for (let ty = 0; ty < size / tile; ty++) {
     for (let tx = 0; tx < size / tile; tx++) {
       g.fillStyle = tones[(tx * 7 + ty * 13) % 4]; g.fillRect(tx * tile, ty * tile, tile, tile);
-      g.strokeStyle = 'rgba(90,60,20,0.16)'; g.lineWidth = 1.5; g.strokeRect(tx * tile + 3, ty * tile + 3, tile - 6, tile - 6);
-      g.strokeStyle = 'rgba(255,240,200,0.20)'; g.lineWidth = 1;
-      g.beginPath(); g.moveTo(tx * tile + 8, ty * tile + 44); g.quadraticCurveTo(tx * tile + 30, ty * tile + 20, tx * tile + 56, ty * tile + 36); g.stroke();
-      g.beginPath(); g.moveTo(tx * tile + 6, ty * tile + 18); g.quadraticCurveTo(tx * tile + 34, ty * tile + 44, tx * tile + 58, ty * tile + 12); g.stroke();
+      g.strokeStyle = 'rgba(90,60,20,0.12)'; g.lineWidth = 1.5; g.strokeRect(tx * tile + 3, ty * tile + 3, tile - 6, tile - 6);
+      g.strokeStyle = 'rgba(255,240,200,0.30)'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(tx * tile + 16, ty * tile + 88); g.quadraticCurveTo(tx * tile + 60, ty * tile + 40, tx * tile + 112, ty * tile + 72); g.stroke();
+      g.beginPath(); g.moveTo(tx * tile + 12, ty * tile + 36); g.quadraticCurveTo(tx * tile + 68, ty * tile + 88, tx * tile + 116, ty * tile + 24); g.stroke();
       g.fillStyle = 'rgba(255,220,140,0.55)';
       for (const [rx, ry] of [[10, 10], [tile - 10, 10], [10, tile - 10], [tile - 10, tile - 10]]) { g.beginPath(); g.arc(tx * tile + rx, ty * tile + ry, 2.5, 0, Math.PI * 2); g.fill(); }
       g.strokeStyle = 'rgba(120,80,20,0.35)';
@@ -76,7 +76,7 @@ function buildProceduralFloorTexture() {
     }
   }
   const speckle = seededSpeckleRng(20261202);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1600; i++) {
     g.fillStyle = speckle() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
     g.fillRect(speckle() * size, speckle() * size, 2, 2);
   }
@@ -147,7 +147,7 @@ function drawFortressBackdrop(ctx, S, view) {
     ctx.beginPath(); ctx.moveTo(gx + 5, 190); ctx.lineTo(gx + 8, 184); ctx.lineTo(gx + 2, 189); ctx.closePath(); ctx.fill();
   }
   // Flagstone courtyard, bottom: big warm slabs + grout.
-  ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 540, w, 180); ctx.strokeStyle = 'rgba(60,40,16,0.28)'; ctx.lineWidth = 2;
+  ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 540, w, 180); ctx.strokeStyle = 'rgba(60,40,16,0.20)'; ctx.lineWidth = 2;
   for (let y = 540; y < h; y += 46) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
   for (let x = 0; x < w; x += 118) { const off = (Math.floor(x / 118) % 2) * 59; ctx.beginPath(); ctx.moveTo(x + off, 540); ctx.lineTo(x + off, h); ctx.stroke(); }
   ctx.fillStyle = 'rgba(255,220,140,0.18)'; ctx.fillRect(0, 540, w, 8);
