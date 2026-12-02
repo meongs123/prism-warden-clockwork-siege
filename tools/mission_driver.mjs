@@ -57,6 +57,7 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
 
     let lastWave = 1, bossSeen = false, bossKilled = false, passive = false;
     let shot01 = false, shot01Deluxe = false, shot01Composed = false, shot02 = false, shot03 = false, shot03Victory = false;
+    let bossRetries = 0; // re-attempts at the boss fight when a shot is still missing (max 2)
     let lastDashAt = 0, spawnGrazeKills = 0, victoryChecked = false, prev = null;
     R.victoryState = null; R.winShot = null;
     while (Date.now() - R._t0 < BUDGET_MS) {
@@ -68,6 +69,16 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
         if (!bossSeen && s.credits > 0) {
           log(`GAME OVER before boss (score=${s.score} wave=${s.wave}) — restarting on credit (${s.credits} left)`);
           bossSeen = false; spawnGrazeKills = 0; lastWave = 1;
+          await page.keyboard.press('KeyR'); await sleep(800);
+          continue;
+        }
+        // Boss fight lost with a shot still missing (cover or victory) and
+        // credits remain: one more attempt at the boss (max 2 retries).
+        // Banked shots stay banked; only the missing ones are re-hunted.
+        if (bossSeen && (!shot01 || !shot03Victory) && s.credits > 0 && bossRetries < 2) {
+          bossRetries++;
+          log(`GAME OVER in boss fight (score=${s.score} wave=${s.wave}) with shot01=${shot01} shot03Victory=${shot03Victory} — retry ${bossRetries}/2 on credit (${s.credits} left)`);
+          bossSeen = false; bossKilled = false; passive = false; spawnGrazeKills = 0; lastWave = 1;
           await page.keyboard.press('KeyR'); await sleep(800);
           continue;
         }
@@ -184,9 +195,27 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
 
       // --- active play ---
       if (s.boss) {
-        // While the cover still needs its graze moment (or its deluxe
-        // Overdrive upgrade), dive onto a nearby swarm/dasher add for a
-        // point-blank (graze-ring) kill; otherwise orbit the boss.
+        if (!shot01) {
+          // COVER FIRST (run-2 lesson): never shoot the boss until the
+          // graze-active cover is banked — the 900-HP boss dies in ~6s of
+          // orbit fire, before any graze moment can happen. Dive on adds /
+          // summons for the graze kill; otherwise orbit WITHOUT firing and
+          // wait for the next summon pair (phase 2+ spawns one / 6.5s).
+          const add0 = nearestEnemy(s, ['swarm', 'dasher']);
+          if (add0 && add0.dist < 220) {
+            await driveBot(page, held, { tx: add0.x, ty: add0.y, ax: add0.x, ay: add0.y, fire: add0.dist < 150 });
+          } else if (add0) {
+            await driveBot(page, held, { tx: add0.x, ty: add0.y, ax: add0.x, ay: add0.y, fire: false });
+          } else {
+            const t = Date.now() / 1000;
+            const tx = Math.max(120, Math.min(1160, s.boss.x + Math.cos(t * 0.55) * 260));
+            const ty = Math.max(180, Math.min(630, s.boss.y + Math.sin(t * 0.55) * 200));
+            await driveBot(page, held, { tx, ty, ax: s.boss.x, ay: s.boss.y, fire: false });
+          }
+        } else {
+        // While the cover still needs its deluxe Overdrive upgrade, dive
+        // onto a nearby swarm/dasher add for a point-blank (graze-ring)
+        // kill; otherwise orbit the boss.
         const add = !shot01Deluxe ? (nearestEnemy(s, ['swarm', 'dasher'])) : null;
         if (add && add.dist < 220) {
           await driveBot(page, held, { tx: add.x, ty: add.y, ax: add.x, ay: add.y, fire: add.dist < 150 });
@@ -214,6 +243,7 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
             await page.keyboard.press('Space'); lastDashAt = Date.now();
           }
           await driveBot(page, held, { tx, ty, ax: s.boss.x, ay: s.boss.y, fire: true });
+        }
         }
       } else {
         const tgt = nearestEnemy(s);
