@@ -4,14 +4,113 @@ Bounty: `best-arcade-game-20261201-2000` · Repo: `repo/` (branch `v2.0-visual-o
 QA engineer: subagent Batch 3 · Tooling: Playwright chromium-1255, Node 22
 (`~/workspace/makefun/node22/bin/node`), python3.13 + PIL.
 
-> **Status: QA RE-RUN SELESAI — fix d282fb9 TERVERIFIKASI, VERDICT: QA-GREEN
-> (lihat § "QA RE-RUN — Fix d282fb9" di bawah).**
+> **Status: QA v2.1 SELESAI (2 Des 2026, ~17:00 WIB) — lihat § "QA v2.1" di
+> bawah. Victory Wave 5 TERBUKTI LIVE 6× (bonus +5.000 eksak + banner);
+> Wave 10 kill BELUM teramati live (bos spawn 5×, kill 0× — kode gate
+> terverifikasi, bukti live tidak ada); counters 7/9 (SNIPER belum landing
+> di probe_counters, mekaniknya terbukti via probe khusus 3/3); D12 CLOSED;
+> cacat baru D13 (floater lintasi HP bar bos, transient).**
 > FASE 2 sebelumnya: QA final pada commit 9784f52 (terverifikasi).
 > Determinisme IDENTIK, ?seed=123 terverifikasi 7/7, probe_combat 15/15,
 > probe_graze 5/5, probe_counters re-run sedang jalan (5/9 pertama:
 > IRONCLAD/SNIPER/BOMBER belum landing — bug probe, diperbaiki + re-run).
 > Semua probe memainkan game NYATA via input (klik / WASD / Space / Shift /
 > mouse / R / G) — tanpa `?scene=` / `?shot=` staging.**
+
+## QA v2.1 (2 Des 2026, ~16:00–17:00 WIB)
+
+QA independen atas rantai v2.1 (HOLD SUBMIT 7bd6b3a): `7bd6b3a → 41695d5
+(cover scale) → 5d2329a (D12) → 0543973 (graze 40) → 7daf05c (sniper 1.8s +
+floater) → f61fcc0 (victory banner) → 1586f62 (live timer) → f3a7808
+(floater fix)` + 4 commit QA: `0a922ac` (stale tool strings), `14dff94`
+(saveShot race + counters tactics), `78811fc` (counters survival),
+`b6fc7a1` (screenshots re-capture). HEAD akhir: `b6fc7a1` (lihat § push di
+bawah — diverifikasi sebelum lapor). QA TIDAK mengubah kode game; TIDAK
+submit/bundle/kit-check; TIDAK menyentuh b005f2c, main,
+vendor/makefun-game.ts, LICENSE. Probe baru v2.1 (workdir root):
+`qa-v21-victory.mjs` (victory + timer + Wave 10), `qa-v21-mini.py`
+(mini-check 300px/768). Laporan: `qa-probe-*.json`,
+`qa-probe-sniper.json`, `qa-mission-report.json`, `qa-check-768.json`,
+`qa-v21-victory.json`, `qa-determinism.log`, `qa-v21-verify.json` (re-run
+awal, HEAD 5d2329a — hanya bukti cover-scale + D12 awal).
+
+### Hasil probe v2.1
+
+| Probe | Hasil | Catatan |
+|---|---|---|
+| combat | **15/15 PASS, 0 error** | Dua langkah damage yang gagal di v2.0 kini TERAMATI BENAR: `player takes a hit` (invulnSeen=true, php 3→3, lives 2→2) + `warden takes damage` (wardenHp 72,8→65,8). Wave clear 1→2, G toggle, R restart, live game over + high score + R restart (credit spent). 0 console/page error, 0 failed/external request. |
+| graze | **5/5 PASS, 0 error** | Graze kills, floater `+80 GRAZE x2`, mult max x2, charge max 18,9, overdriveSeen=true. String log diperbaiki: ambang 40 (bukan 100). |
+| counters (3 run) | **6/9, 5/9, 7/9 — 0 error** | Run 1: swarm/dasher/spitter/ironclad/shielder (sniper+bomber 0). Run 2: 5/9 (ironclad 0 — varians). Run 3 (taktik + survival diperbaiki): **7/9, kumulatif 6/7** — swarm 6, dasher 35, spitter 1, shielder 8, bomber 2, ironclad 1; bestSingleRun 6/7 (kurang sniper). **SNIPER tetap 0 di probe_counters** — TAPI mekanik RUSH terbukti live oleh `probe_sniper.mjs` **3/3** (1 kill, 4 RUSH attempt, 4 sniper terlihat, max wave 5). BOMBER RANGE terbukti di run 3 (2×) + insidental di probe_sniper. Penyebab gagal di probe_counters adalah bot (bukan game): sniper 7%/slot wave 4+, bot jarang sampai wave 4 hidup-hidup. `all 7 in one run` tidak tercapai (terbaik 6/7). |
+| boss | **6/6 PASS, 0 error** | Spawn wave 5 hp 900/900 phase 1; damage 900→40; fase 1→2→3; serangan 16 enemy shots (summons TIDAK terlihat — D11); **boss kill NATURAL (tanpa setup HP via `__prism`)** — wave 5→6, +18.620 sejak spawn. Ini membantah keraguan builder yang hanya membuktikan kill dengan HP bos diatur 20. |
+| save | **11/11 PASS, 0 error** | Fresh kosong; 6 run tersimpan; survive reload; sorted desc; cap top-5 ([10420,6180,4920,3900,3250] dari 7 skor, 1760 + 1920 ter-evict). |
+| mission (Wave 5 → Game Over) | **11/11 PASS, 0 error** | Run 3 (setelah fix saveShot): boss wave 5 (spawn 38,2s, grazeKills 15); cover 01 DELUXE (mult x8, Overdrive 2,05s); shot 03 phase 2 (hp 580/900); game over live wave 5 skor 15240, highScores [15240]; 768×480 main OK; cover 300px 47.223 byte. **Run 1 mission (11/11) DINYATAKAN TIDAK SAH untuk shot 03/04** (lihat § saveShot di bawah) — hanya run 3 yang dihitung sebagai bukti screenshot. Langkah `victory state check` di mission_driver tetap lolos vakum (mode-based, bos tidak terbunuh di run itu) — stale; yang otoritatif adalah `qa-v21-victory.mjs`. |
+| check_768 (a/b/c) | **5/5 PASS, 0 error** | (a) guide 768 OK (visual `qa-768-guide.png`: terbaca penuh, kontras tinggi, HUD tersembunyi); (b) shot 01+03 di 768 OK + cover 300px OK; (c) baker wired + gear pair (diff 94,5%, expected 331,2° — roda gigi BERPUTAR, sprite berlapis, bukan geometri). |
+| qa-playtest.js | **8/8 PASS, 0 error** | Live game over + R restart OK. |
+| determinisme | **IDENTIK 100%** | `qa-determinism.sh` 2× main.ts, `diff -r` kosong (sha256 out1 vs out2 dibandingkan langsung). Klaim README presisi: hanya build output byte-identik + `?seed=N` formasi awal; live play TIDAK deterministik. |
+| filecheck | **PASS** | Semua `game/src/*.js` < 350 baris; tertinggi `arcadeHud.js` **348** (sisa 2 baris — laporkan bila lewat). 4 screenshot 1280×720 ≤256 KiB, sha256 berbeda-beda. |
+
+### Victory probe (`qa-v21-victory.mjs`) — 6 run
+
+| Klaim | Verdict | Bukti |
+|---|---|---|
+| Boss Wave 5 kill LIVE (tanpa setup HP) | **TERBUKTI 7×** | probe_boss 6/6 (1×) + victory run 1–5 + 6b (6×). Semua kill dari tembakan nyata bot orbit; TIDAK ada `S.boss.hp = 20` atau sejenis. |
+| Bonus victory +5.000 eksak | **TERBUKTI 6×, EKS AK** | Fast sampling 45ms di sekitar frame kill (score + multiplier + siegeBroken + victoryT): lompatan skor = `5000 × multiplier + 5000` persis. Semua 6 run di mult x1: 10700→20700, 13170→23170, 13160→23160, 12230→22230, 12505→22505, 21800→31800 (masing-masing +10.000). Floater kill `+5000 COLOSSUS DOWN` adalah bounty (5000×mult); bonus victory TIDAK punya floater sendiri — hanya banner (by design, kode). |
+| Banner SIEGE BROKEN | **TERBUKTI, screenshot 5×** | victoryT 2,8s + siegeBroken=true di semua kill; `qa-v21-victory-banner.png` (748.431 B, run 6b — terakhir): `SIEGE BROKEN / WAVE 5 VICTORY +5,000` di pelat emas tengah, tanpa teks bertumpuk; floater `+5000 COLOSSUS DOWN` terpisah; hazard banner terpisah di atas. Run 1 gagal screenshot karena bug urutan script (break sebelum jepret — diperbaiki). |
+| Wave 6 dimulai setelah kill | **TERBUKTI** | probe_boss: wave 5→6; victory run: wave 5→5 di frame kill (adds tersisa) lalu clear → 6 (jump wave-10 memakai flow ini). |
+| Timer NEXT WAVE berdetak | **TERBUKTI (6 run)** | waveClearT 1,4→0,0, ≥53 nilai berbeda per run (contoh run 6b: 53 nilai, n=81 sampel; run 4: 70 nilai, n=251). Teks strip `NEXT WAVE N IN Xs` dirumuskan dari nilai yang sama (`grazeHud.js:137`). |
+| TIDAK ada kemenangan kedua di Wave 10 | **SEBAGIAN — kode YA, live TIDAK** | Kode: `if (S.wave === 5 && !S.siegeBroken)` (`gameLoop.js:203`) — +5000 hanya bisa menyala di wave 5; siegeBroken sudah true sejak kill wave 5 dan hanya reset saat restart; `registerBossKill` untuk wave 10+ hanya membayar bounty. Live: bos wave 10 (2080 HP) **spawn 5×** dalam run yang sama setelah victory wave 5 — TAPI **kill 0×**: run 2 mati 2,4 detik setelah spawn (tanpa heal); run 3 stray restart (mousedown nyasar di mode game-over → restart; skor game-over 20960 < 23160 adalah BUKTI restart, karena skor tidak pernah turun di kode); run 4 mati di fight; run 5 mati 8,8 detik setelah spawn; run 6b (taktik adds-first + orbit 350px + heal + dash defensif) mati ~10 detik setelah spawn. Bot tidak sanggup bertahan di pembukaan wave 10 (radial burst + 4 adds + charge fase 3). **Tidak ada BUKTI LIVE bahwa kill wave 10 membayar bounty saja** — hanya bukti kode + spawn. Ini gap yang harus masuk pre-submit disclosure. |
+
+### Temuan tool: saveShot re-shoot race (diperbaiki di 14dff94)
+
+`saveShot` lama: screenshot PNG, bila >256 KiB screenshot ULANG sebagai
+JPEG ~1–2 detik kemudian. Di mission run 1, pemain mati di antara kedua
+capture: `03-boss-wave.jpg` keluar **byte-identik dengan
+04-gameover-scores.jpg** (keduanya frame game-over; log cover bilang
+overdriveT 4,6s, JPEG menunjukkan 2,6s). Fix: JPEG dikonversi dari byte
+PNG yang sama via PIL (frame dijamin sama); re-screenshot hanya bila PIL
+gagal. Run 3 mission membuktikan fix (03 = phase 2 asli, 04 = game over,
+sha256 berbeda). Pelajaran QA: cek byte-size saja tidak cukup — inspeksi
+visual satu-satu WAJIB (inilah yang menangkap duplikat ini).
+
+### Screenshots v2.1 FINAL (live play, mission run 3, 1280×720, ≤256 KiB)
+
+| File | Bytes | sha256 (16 awal) | Inspeksi visual |
+|---|---|---|---|
+| `repo/screenshots/01-cover-combat.jpg` | 110.249 | `cdc6c432…` | **Wave 5 boss + Overdrive.** Skor 015240; bar GRAZE CHARGE emas + `OVERDRIVE 1.9s`; badge **×8**; `CLOCKWORK OVERLORD — PHASE 1` + HP bar; Warden tengah + aura emas + Graze Ring; bos kanan-tengah (mesin brass + inti merah + gear, besar); 4–5 raider mekanik terlihat; NEXT WAVE 6 + ENEMY COUNTERS; WARDEN CORE 88/100. Di 300px: siluet bos + skor + aura terbaca; di 768: semua terbaca. **Nit D13:** floater merah `WAVE 5 — GEARHEART COLOSSUS` melintasi HP bar bos (terlihat di 768, hilang di 300px). Bos di ~65% lebar (tengah-kanan arena, bukan dead-center 640) — dicatat jujur. |
+| `repo/screenshots/02-field-guide.jpg` | 159.107 | `0124deb9…` | **Guide terbuka, HUD tersembunyi.** 7 baris + miniatur sprite baked (D12 CLOSED — bukan geometri); COUNTER tiap baris; RISK-REWARD 7 aturan (angka benar: x2 @4 … x8 @28; sniper 1,8s); BOSS PATTERNS 3 fase (angka cocok kode); `PRESS G TO CLOSE`; WARDEN CORE 100/100 di bawah panel. Di 300px: judul + struktur terbaca; di 768: semua teks terbaca tajam, tanpa tumpuk. |
+| `repo/screenshots/03-boss-wave.jpg` | 107.317 | `412753b0…` | **Boss PHASE 2 (hp 580/900).** Judul + HP bar ~64%; bos kanan; Warden + ring bawah-kanan; Threat Strip + Counters; Warden 82/100. Floater `PHASE 2` merah di tepi kiri HP bar (D13, transient). Di 300px + 768: siluet bos + skor terbaca. |
+| `repo/screenshots/04-gameover-scores.jpg` | 55.793 | `f5def10b…` | **Game over + high scores.** `GAME OVER`; FINAL SCORE 015240, WAVE 5, MAX CHAIN 31, COUNTER KILLS 2, GRAZE KILLS 15, CREDITS 3; HIGH SCORES 1. 015240; `INSTANT RESTART — PRESS R OR CLICK`. Semua terbaca bahkan di 300px. |
+| `qa-v21-mini-*-300px.png` / `qa-v21-mini-*-768.png` | — | — | Mini-check QA (workdir, bukan repo): keempat shot di-downscale ke 300px DAN 768×480; siluet bos di tengah arena, Warden + Overdrive Aura, skor atas, teks Field Guide kontras & terbaca tajam — **PASS semua, tanpa satu pun teks bertumpuk** (kecuali nit D13 di 768, lihat atas). |
+
+### Verifikasi dokumen v2.1
+
+- README rumus skor LENGKAP: `base × multiplier`, graze ×2, counter ×1.5,
+  `multiplier = min(8, 1 + floor(chain/4))`, chain +1/+2/+3, boss kill
+  `5000 × multiplier` +4 chain, **victory wave 5 +5.000 sekali** (wave
+  10/15+ hanya bounty), graze charge +8/+20, **ambang 40 → Overdrive 6 dtk**
+  (visual only), wave clear `+100 × wave`, contoh hitung 1170. Tabel 7
+  musuh lengkap (HP/base/counter/cara) — **SNIPER 1,8s** tercantum; tabel
+  bos (HP 900, Wave 10: 2080, bounty, 3 fase); Threat Strip **timer 1,4
+  dtk** (`NEXT WAVE 6 IN 1.4s → 0.0s`). Determinisme dinyatakan presisi
+  (build byte-identik; live play tidak deterministik kecuali `?seed=N`
+  formasi awal). Semua angka cocok dengan kode yang dibaca QA.
+- REVIEW.md: bagian ini + daftar cacat diperbarui (D12 CLOSED, D13 baru,
+  D8 teks kedaluwarsa).
+
+### Verdict v2.1
+
+**QA-GREEN DENGAN GAP TERCATAT — bukan QA-GREEN penuh.** Semua gate
+otomatis hijau (0 console/page error, 0 failed/external request di SELURUH
+run v2.1 — combat, graze, counters ×3, boss, save, mission ×3, check_768,
+playtest, victory ×6, determinisme). Victory Wave 5 terbukti live 6×
+(eksak + banner). D12 CLOSED. Cover baru ×8 + Overdrive (lebih kuat dari
+cover re-run d282fb9 yang ×1). **Dua gap jujur untuk parent/user:** (1)
+counters 7/9 — SNIPER RUSH tidak landing di dalam probe_counters (3 run),
+meskipun mekaniknya terbukti 3/3 via probe khusus; (2) kill bos Wave 10
+BELUM teramati live (spawn 5×, kill 0×) sehingga "hanya bounty, tanpa
+victory kedua" baru terbukti di kode. Sisa cacat: D1, D4, D5, D7, D8 (teks
+kedaluwarsa), D9, D11, D13 — semua MINOR/INFO, ter-disclose di bawah.
+Keputusan submit ada di user. QA TIDAK submit/bundle/kit-check.
 
 ## QA RE-RUN — Fix d282fb9 (2 Des 2026, ~14:43–16:00 WIB)
 
@@ -275,11 +374,12 @@ diulang.
 | D5 | MINOR (terkonfirmasi mekanismenya, sub-visible) | Pohon tidak pakai drawTreeSway — bayangan (root shadow baked di sprite) ikut miring saat sway, berpotensi terlihat melayang. Renderer: sway manual via `face: lean`, `shadow: false`. | Kode: `spriteDefs.js` drawTree root shadow `E(g, 0, 46, 26, 5)` baked di dalam sprite; `isometricRenderer.js:139-150` memutar seluruh sprite ±0.05 rad. Efek: tepi shadow terangkat ~26×sin(2.9°) ≈ 1,3px — sub-visible di still. Drop-shadow di bawah pohon TIDAK terlihat jelas di screenshot arena (pohon kering minim daun, kontras rendah) — tetap open. | `game/src/isometricRenderer.js:142-148`, `game/src/spriteDefs.js` drawTree |
 | D6 | MINOR (TERKONFIRMASI visual) | Guide terbuka menutupi Warden HP bar (y686): panel kini 660 tinggi (y30..690) > bar y686. Komentar lama di arcadeHud ("panel bottom y670") sudah kedaluwarsa. | Aritmetika: `fieldGuideOverlay.js` panelH = min(660, h-60) = 660 → bottom 690 > 686. Visual: shot 02 — hanya sebersit biru bar Warden di bawah panel. | `game/src/fieldGuideOverlay.js`, `game/src/arcadeHud.js` |
 | D7 | MINOR (by design, dicatat) | Threat Strip hanya 2 kind pertama dari next wave (distinct), bukan seluruh komposisi. | Kode: `grazeHud.js` nextWavePreview `kinds.slice(0, 2)`. | `game/src/grazeHud.js` |
-| D8 | MINOR (by design, dicatat) | Overdrive hanya terlihat bila pemain berani graze (charge 100 butuh ~5 graze kill / ~13 near-miss). Juri yang bermain pasif tak akan melihat aura emas. | Kode: `comboMultiplier.js` addGrazeCharge (+8/+20, 100 → Overdrive 6s). Runtime: **TERAMATI di mission** (overdriveT 4.07, bar emas + teks OVERDRIVE + aura di shot 01) — tapi butuh bot agresif; pemain pasif (probe_combat, graze probe max 51) tidak melihatnya. | `game/src/comboMultiplier.js` |
+| D8 | MINOR (by design, dicatat) | Overdrive hanya terlihat bila pemain berani graze (charge **40** butuh ~2 graze kill / ~5 near-miss — **teks lama "charge 100" di baris ini kedaluwarsa sejak 0543973**; README sudah benar). Juri yang bermain pasif tak akan melihat aura emas. | Kode: `comboMultiplier.js` addGrazeCharge (+8/+20, 40 → Overdrive 6s). Runtime: **TERAMATI di mission v2.1** (overdriveT 2,05s, bar emas + teks OVERDRIVE + aura di shot 01) — tapi butuh bot agresif; pemain pasif (probe_combat, graze probe max 51) tidak melihatnya. | `game/src/comboMultiplier.js` |
 | D9 | INFO (dicatat, sesuai README) | Live play tidak deterministik (unseeded Math.random). | Terverifikasi: unseeded diverge (check_seed 7/7); README jujur soal ini. | `game/src/gameLoop.js:32` |
 | D10 | **MINOR (pageError nyata, intermiten)** | **Uncaught TypeError di `updateShots` saat pemain kehilangan nyawa:** `loseLife()` me-reassign `S.shots = S.shots.filter(...)` (membuang enemy shots) DI TENGAH iterasi `updateShots()` yang memakai indeks dari panjang array lama → `S.shots[i]` undefined → `TypeError: Cannot read properties of undefined (reading 'x')` di `gameLoop.js:177`. Dipicu saat enemy shot mendarat sebagai pukulan penghabis nyawa (atau pukulan apapun yang memanggil loseLife) sementara tembakan lain masih di udara. Terjadi 4× dalam 16 run (probe_boss, repro run 3/3, probe_sniper run 1, probe_save FASE 2) — ~1 dari 4 run. Frame loop selamat (rAF di-register dulu, `frame` gameLoop.js:293) — hanya 1 frame jatuh tepat di transisi kehilangan nyawa/game-over; save high-score sudah terjadi sebelum throw (`endGame` di dalam `loseLife`); tidak ada kerusakan gameplay terlihat. Tapi ini MEMATAHKAN gate "0 page error" secara intermiten (~25% run) — pemeriksa otomatis yang menghitung pageError bisa melihat 1 error. | Stack lengkap (repro_pageerror run 3): `updateShots (gameLoop.js:177) ← updatePlaying (:262) ← frame (:297)`; state saat error: mode=gameover, wave=5, lives=0, boss hp 460 phase 2 (masih hidup). Kode: `loseLife` gameLoop.js:~90 (`S.shots = S.shots.filter(...)`) vs loop `for (let i = S.shots.length - 1; ...)` gameLoop.js:175. | `game/src/gameLoop.js:90` (loseLife), `:175-177` (updateShots) |
 | D11 | MINOR (coverage gap, bukan cacat) | **Summon fase 2 bos belum teramati saat runtime:** bot membunuh bos dalam ~5 detik (DPS bot ~180), fase 2 hanya ~1 detik — timer summon 6.5s tak pernah jalan. Klaim Pattern Book "swarm pair every 6.5s" terverifikasi KODE saja (`bossController.js` summonT 6.5 + summonSwarmPair). Pemain manusia (aim tak sempurna) akan melihatnya; bot QA tidak. | probe_boss: summonsSeen=false; repro run: boss mati 5 detik. | `game/src/bossController.js` |
-| D12 | MINOR (observasi — keputusan parent) | **Miniatur guide berupa ikon geometris polos** (hexagon, triangle, cluster, dart, needle, circle — `drawGuideMiniature` di fieldGuideOverlay.js) — sementara SOP No-Geometri permanen melarang karakter/musuh dirender sebagai bentuk geometris polos. Di DUNIA game semua sprite berlapis dan patuh SOP (dibuktikan close-up spitter + bos + dasher); ikon guide 22px bersifat skematik referensi, BUKAN figur in-world. Pembacaan ketat SOP bisa menandai ini sebagai pelanggaran; pembacaan pragmatis: ikon referensi ≠ render karakter. QA TIDAK menjatuhkan verdict sepihak — keputusan di parent. | Visual: shot 02 (7 ikon di kolom kiri guide) + kode `fieldGuideOverlay.js` drawGuideMiniature. | `game/src/fieldGuideOverlay.js` |
+| D12 | ~~MINOR (observasi — keputusan parent)~~ **CLOSED di 5d2329a (v2.1) — terverifikasi visual** | **Miniatur guide berupa ikon geometris polos** (hexagon, triangle, cluster, dart, needle, circle — `drawGuideMiniature` di fieldGuideOverlay.js) — ~~sementara SOP No-Geometri permanen melarang karakter/musuh dirender sebagai bentuk geometris polos.~~ **Builder mengganti ikon guide dengan baked sprites (5d2329a); shot 02 v2.1 baru + `qa-768-guide.png` menunjukkan 7 miniatur sprite detail (bukan bentuk geometris). SOP terpenuhi di guide maupun di dunia game.** | Visual: shot 02 v2.1 (7 miniatur sprite di kolom kiri guide) + kode `fieldGuideOverlay.js` (drawGuideMiniature dihapus/diganti). | `game/src/fieldGuideOverlay.js` |
+| D13 | MINOR (baru v2.1 — kosmetik, transient) | **Floater spawn/fase melintasi pelat HUD:** floater merah `WAVE 5 — GEARHEART COLOSSUS` (saat bos spawn) dan `PHASE 2` (saat transisi fase) di-render DI BELAKANG pelat HUD (HUD digambar di atas floaters, by design) — huruf merah terpotong/terlihat menembus HP bar bos (~1,4 detik, lalu hilang). Terlihat di shot 01 + 03 v2.1 baru pada 768×480; TIDAK terlihat di 300px (terlalu kecil). Tidak ada dampak gameplay; hanya momen spawn/fase. | Visual: shot 01 v2.1 (`...GEARHEART COLOSSUS` merah melintasi bar pink) + shot 03 (`PHASE 2` merah di tepi kiri HP bar); `qa-v21-mini-*-768.png`. Kode: floater digambar sebelum HUD (`gameLoop.js` komentar: "the HUD draws over floaters"). | `game/src/gameLoop.js` (floater), `game/src/arcadeHud.js` (HP bar) |
 
 Severity: BLOCKER (gagal gate / game tidak playable) · MAJOR (mekanik
 klaim tidak bekerja / visual rusak di cover) · MINOR (kosmetik, tidak
@@ -302,7 +402,8 @@ yang mematahkan gate otomatis.
 | D2 | ~~Teks guide salah angka: multiplier "x2 -> x4 -> x6 -> x8" (asli +1 tiap 4 chain, x1..x8).~~ **CLOSED di d282fb9 — teks kini "+1 every 4 chain: x2 @4 … x8 @28", cocok `multiplierForChain` runtime + visual shot 02.** | ~~Juri yang membaca guide dengan teliti melihat angka yang salah — mengurangi kredibilitas klaim README. Fix: 1 baris teks.~~ Biaya kini nol. |
 | D3 | ~~Chain meter penuh di chain 12 (x4) padahal multiplier lanjut ke x8 di chain 28; komentar "12 chain = +1x" salah.~~ **CLOSED di d282fb9 — meter kini chain/28, terverifikasi piksel eksak (77px @12, 180px @28) + badge x8.** | ~~Juri yang memperhatikan meter mengira multiplier mentok x4. Kecil — meter adalah UI sekunder.~~ Biaya kini nol. (Nit: komentar kode `grazeHud.js:65` masih menyebut 12 chain — tidak terlihat juri.) |
 | D6 | ~~Guide terbuka menutupi Warden HP bar (y686) — hanya sebersit biru terlihat.~~ **CLOSED di d282fb9 — panel bottom y670; bar penuh terverifikasi piksel (300px @720, 165px @768) + visual shot 02.** | ~~Juri yang membuka guide tidak bisa melihat HP Warden; minor, sesaat. Fix: panel 660 → 650 atau bar dipindah.~~ Biaya kini nol. |
-| D12 | Miniatur guide berupa ikon geometris polos (7 ikon 22px), sementara SOP No-Geometri melarang bentuk geometris polos untuk musuh. | Pembacaan ketat SOP: pelanggaran terlihat di shot 02 (juri bisa melihatnya). Pembacaan pragmatis: ikon referensi ≠ figur in-world. Biaya: tergantung seberapa literal juri membaca SOP internal kita (juri eksternal tidak tahu SOP ini — mereka hanya menilai visual: ikon kecil di panel referensi, bukan gameplay). |
+| D12 | ~~Miniatur guide berupa ikon geometris polos (7 ikon 22px), sementara SOP No-Geometri melarang bentuk geometris polos untuk musuh.~~ **CLOSED di 5d2329a (v2.1) — ikon guide kini baked sprites; terverifikasi visual di shot 02 v2.1 + `qa-768-guide.png`.** | ~~Pembacaan ketat SOP: pelanggaran terlihat di shot 02 (juri bisa melihatnya). Pembacaan pragmatis: ikon referensi ≠ figur in-world. Biaya: tergantung seberapa literal juri membaca SOP internal kita (juri eksternal tidak tahu SOP ini — mereka hanya menilai visual: ikon kecil di panel referensi, bukan gameplay).~~ Biaya kini nol. |
+| D13 | Floater spawn/fase melintasi HP bar bos (huruf merah terpotong di belakang bar, ~1,4 detik saat spawn/transisi fase). | Terlihat di shot 01 + 03 v2.1 pada 768×480 (fragmen merah di atas bar pink); TIDAK terlihat di 300px; tidak ada di momen lain. Juri yang membekukan frame tepat di detik spawn bisa melihatnya — juri yang menonton gameplay normal hampir pasti tidak memperhatikan (1,4 detik, di tengah aksi). Biaya: kosmetik kecil. Fix yang disarankan (TIDAK diterapkan QA): gambar floater spawn/fase di posisi yang tidak bersinggungan dengan HP bar (mis. di bawah arena), atau beri floater itu dark backing seperti judul bos. |
 | D1 | Ironclad zombie: dash yang membunuh ironclad tidak menghapusnya (0-HP) sampai tembakan berikutnya. | Juri manusia hampir pasti tidak melihat (butuh dash persis di hp ≤10 + tidak ada tembakan lanjut). Risiko gameplay: wave clear tertahan bila terpicu — tapi tidak teramati di 26+ run QA. Fix: 1 baris (`removeEnemyById` di cabang ironclad). |
 | D4 | Spitter muzzle terpotong 1px (tetesan asam melewati tepi kanvas bake). | Tidak terlihat di mata pada skala main (close-up utuh). Biaya ≈ nol. |
 | D5 | Root shadow pohon baked ikut miring saat sway (±0.05 rad → tepi terangkat ~1,3px); drop-shadow pohon tidak jelas di still. | Pohon kering minim daun, kontras rendah — di arena, pohon terlihat gersang/minimal (shot 01). Biaya: suasana arena terasa kosong di tengah — tapi itu komposisi, bukan bug. |
@@ -311,6 +412,7 @@ yang mematahkan gate otomatis.
 | D9 | Live play tidak deterministik (README jujur). | Tidak ada biaya — README menyatakan persis; determinisme bukan kriteria arcade. |
 | D11 | Summon fase 2 bos (swarm pair / 6.5s) terverifikasi kode saja — bot membunuh bos terlalu cepat untuk melihatnya. | Juri manusia (aim tak sempurna, fase 2 lebih lama) akan melihatnya. Klaim Pattern Book benar di kode. Biaya ≈ nol. |
 | Cover | Shot 01 (RE-RUN d282fb9): Overdrive aktif + bos lebih sentral/besar + player terbaca di ring — TAPI badge ×1 (bukan ×4 FASE 2 / ×8 spek cover) dan Warden 19/100 (merah, terkesan kalah); arena tengah kosong; di 300px bos jadi setitik dan judul tak terbaca. | **Biaya cover paling nyata.** Cover adalah kesan pertama juri: komposisi HUD-heavy, action-light. Yang menyelamatkan: skor besar, bar emas Overdrive, panel kanan rapi, diamond arena terbaca di 300px. Badge ×1 melemahkan klaim "×8" di pandangan pertama (teks "GRAZE RING: risk close = x2-x8" di panel kanan tetap ada). Bila ada waktu: buru cover ×4+ + Overdrive — keputusan parent/user, BUKAN re-take diam-diam QA. |
+| Cover v2.1 | Shot 01 v2.1 (mission run 3): **badge ×8 + Overdrive 1,9s + skor 015240 + Warden 88/100** — kelemahan cover re-run d282fb9 SUDAH teratasi (badge maksimal, HP Warden sehat). Nit tersisa: floater merah melintasi HP bar bos (D13, transient, hilang di 300px); bos di ~65% lebar (tengah-kanan, bukan dead-center). Di 300px bos tetap terbaca sebagai siluet mesin emas + inti merah. | **Biaya cover kini kecil.** Satu-satunya yang terlihat juri di 300px adalah komposisi yang kuat; D13 tidak terbaca di ukuran cover. Bila parent mau dead-center sempurna, perlu re-run mission (lotre momen) — QA tidak merekomendasikan: shot ini sudah memenuhi semua kriteria cover (bos + 4–5 musuh + aura Overdrive + ×8). |
 
 ## Verdict
 
@@ -333,6 +435,12 @@ yang mematahkan gate otomatis.
   D1, D4, D5, D7, D8, D9, D11, D12 (keputusan parent) + nit komentar
   `grazeHud.js:65` + floater "WARDEN REBUILT" tertutup HP bar bos
   (transient). Tidak ada yang mematahkan gate otomatis atau gameplay.
+- **UPDATE v2.1 (lihat § QA v2.1): D12 CLOSED (ikon guide kini baked
+  sprites); cacat baru D13 (floater spawn/fase melintasi HP bar bos,
+  transient ~1,4s); verdict v2.1 = QA-GREEN DENGAN GAP TERCATAT (counters
+  7/9 — SNIPER via probe khusus 3/3; kill bos Wave 10 belum teramati live,
+  baru terbukti di kode). Verdict RE-RUN d282fb9 di atas tetap berlaku
+  untuk commit d282fb9; untuk HEAD v2.1 yang berlaku adalah verdict v2.1.**
 - Catatan cover: shot 01 baru deluxe (Overdrive) tapi badge ×1 + Warden
   19/100 — lebih lemah dari cover FASE 2 di badge/HP, lebih kuat di
   posisi/ukuran bos. Keputusan pakai cover ini atau berburu cover ×4+
