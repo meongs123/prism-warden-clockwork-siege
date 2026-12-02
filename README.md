@@ -4,17 +4,78 @@
 
 # PRISM WARDEN: CLOCKWORK SIEGE
 
-An original arcade game for [make.fun's best-arcade-game-20261201-2000 bounty](https://make.fun/bounty/best-arcade-game-20261201-2000). Defend the crystal Warden at the heart of a clockwork arena from 100 waves of mechanical raiders — and get rich doing it dangerously close to them.
+An original arcade game for [make.fun's best-arcade-game-20261201-2000 bounty](https://make.fun/bounty/best-arcade-game-20261201-2000). Defend the crystal Warden at the heart of a clockwork arena from endless waves of mechanical raiders — and get rich doing it dangerously close to them.
 
 ## The game
 
 You are the Prism Warden, the last guardian of a crystal tower. Clockwork raiders pour in from the arena edges to smash it. You have a prism blaster, a dash, and a parry — and one rule that makes the whole game: **kills scored close to you pay double**.
 
-- **Graze Ring (risk-reward):** kills inside the glowing ring around you score ×2 and grow your chain twice as fast. The chain feeds a multiplier from ×1 up to ×8. Three seconds without a kill and the chain collapses.
+- **Graze Ring (risk-reward):** kills inside the glowing ring around you (110 world units) score ×2 and grow your chain twice as fast. The chain feeds a multiplier from ×1 up to ×8. Three seconds without a kill and the chain collapses.
 - **7 raiders, 7 counters:** every enemy type has one specific weakness — Ironclad armour shatters to a Dash, Spitter globs bounce back off a Parry, the Swarm is swept by a Pulse shockwave, the Dasher must be killed inside the Graze Ring, the Shielder only dies from behind, the Sniper must be rushed before it locks on, and the Bomber must be popped from range so its blast hurts its friends. The in-game Field Guide (press G) lists them all.
 - **Gearheart Colossus:** a giant three-phase boss storms in on every 5th wave, with radial bursts, aimed spreads, swarm summons and enraged charges — and a health bar across the top of the screen.
 - **Living arena:** every wave brings a rotating hazard — lightning storm, energy surge, or a spinning floor.
 - **Instant restart:** R or click restarts in under 0.1 seconds, no reload. Three lives, three credits (C inserts a coin).
+
+## Scoring — the number contract
+
+Every number below is read straight from the code (`game/src/comboMultiplier.js`, `counterMatrix.js`, `bossController.js`, `enemyRegistry.js`, `gameLoop.js`). If a number here disagrees with the code, the code wins.
+
+**Enemy kill:**
+
+```
+points = base × multiplier
+if graze (kill ≤ 110 units from the player):  points × 2
+if counter kill (the kind's specific weakness): points × 1.5, rounded
+```
+
+**Multiplier:** `multiplier = min(8, 1 + floor(chain / 4))` — ×1 at chain 0–3, ×2 at 4–7, up to ×8 at chain 28+.
+
+**Chain:** +1 per kill, +1 extra on a graze kill, +1 extra on a counter kill (a graze counter kill is +3). A hit on the player resets the chain to 0; 3 seconds without a kill also resets it to 0.
+
+**Boss kill:** `5000 × multiplier` points, +4 chain. Shots that land while the player is grazing deal double damage to the boss.
+
+**Wave clear:** `+100 × wave` points when the last raider of a wave falls.
+
+**Worked example:** a Wave 1 Dasher (base 130) killed inside the ring with the counter method at chain 8 (multiplier ×3): `130 × 3 × 2 × 1.5 = 1170` points, chain +3.
+
+### The 7 raiders and their counters
+
+HP is the Wave 1 value; HP scales `× (1 + 0.08 × (wave − 1))` and speed `× (1 + min(0.35, 0.02 × (wave − 1)))`.
+
+| Raider | HP | Base score | Counter | How it works |
+|---|---|---|---|---|
+| IRONCLAD | 90 | 150 | DASH | Dash through it to shatter its armour. Non-dash hits deal half damage until the armour breaks. |
+| SPITTER | 40 | 120 | PARRY | Parry its spit back at it — a reflected glob deals 40 damage. Fires every 2.2–3.0 s. |
+| SWARM | 12 | 40 | PULSE | One dash shockwave (radius 130) sweeps the whole pack. |
+| DASHER | 30 | 130 | GRAZE | Kill it inside the Graze Ring for double points. Telegraphs 0.6 s, then lunges at 520 units/s. |
+| SHIELDER | 55 | 140 | FLANK | Its front shield halves shots from the front — circle round and shoot its back. |
+| SNIPER | 35 | 160 | RUSH | It needs 1.4 s to lock on — dash in and break its aim. Its shots travel at 520 units/s. |
+| BOMBER | 25 | 110 | RANGE | Pop it from far away — its blast deals 30 damage to every raider within 120 units (and 30 to the boss within 140). |
+
+### The boss
+
+| | |
+|---|---|
+| Name | GEARHEART COLOSSUS, every 5th wave |
+| HP | 900 at Wave 5; later boss waves: `round((900 + (wave − 5) × 140) × (1 + 0.06 × (wave − 5)))` (Wave 10: 2080) |
+| Bounty | `5000 × multiplier` points |
+| Phases | Phase 1 above 2/3 HP (radial bursts), Phase 2 above 1/3 HP (aimed spreads + swarm summons every 6.5 s), Phase 3 below 1/3 HP (spiral bursts + enraged charges) |
+| Counter | GRAZE + FOCUS — graze its radial bursts, then pour fire into the core |
+
+### Waves and hazards
+
+- **Wave size:** `min(26, 4 + wave × 2)` raiders. Boss waves field 4 Swarm raiders plus the Colossus.
+- **Roster unlocks:** Wave 1 — Swarm, Dasher; Wave 2 — + Spitter; Wave 3 — + Ironclad, Shielder; Wave 4+ — all 7 kinds.
+- **Hazards rotate by wave:** Wave 1 storm (lightning strikes marked circles), Wave 2 surge (raiders shoved away from the Warden every 0.5 s), Wave 3 spin (the floor rotates everything around the Warden), then repeat.
+- **The Warden:** 100 HP. Enemy contact drains it; if it hits zero, the siege ends. The player has 3 HP per life, 3 lives, 3 credits.
+
+### Combat constants
+
+| | |
+|---|---|
+| Blaster | Fires every 0.12 s while held, shot speed 640, damage 20 |
+| Dash (Space) | Speed 920 for 0.18 s, 1.1 s cooldown, invulnerable while dashing; shockwave radius 130 (Swarm dies outright, Ironclad armour shatters, everything else takes 10) |
+| Parry (Shift / right-click) | 0.28 s window, 1.5 s cooldown; reflects enemy shots within 100 units back at ×1.4 speed for 40 damage |
 
 ## How to play
 
@@ -26,9 +87,9 @@ You are the Prism Warden, the last guardian of a crystal tower. Clockwork raider
 | Right click / Shift | Parry (reflects enemy shots back at them) |
 | G | Field Guide — every enemy and its counter |
 | R / click on game over | Instant restart (costs 1 credit) |
-| C | Insert coin (+3 credits) |
+| C | Insert coin (credits back to 3) |
 
-Score and the live multiplier sit at the top centre, the wave number below them, lives top-left and credits top-right, and the enemy counter panel on the right. Game over shows the final score, wave reached, max chain, counter kills, graze kills and the top-5 high scores.
+Score and the live multiplier sit at the top centre, the wave number below them, lives top-left and credits top-right, and the enemy counter panel on the right. While the Field Guide is open, the top HUD and the counters panel hide so nothing overlaps the parchment. Game over shows the final score, wave reached, max chain, counter kills, graze kills and the top-5 high scores (kept in `localStorage`).
 
 ## Run it
 
@@ -39,7 +100,16 @@ npx serve game
 # or: python3 -m http.server --directory game
 ```
 
-Deterministic screenshot scenes (seeded, same render every time): `game/index.html?scene=cover` (Wave 3 combat), `?scene=guide` (Field Guide), `?scene=boss` (Wave 5 boss), `?scene=gameover` (game over + high scores).
+All screenshots are taken from real gameplay — there is no staged scene path. `?seed=N` repeats one run's opening formation (same spawn sequence for the same seed).
+
+## Determinism
+
+Two separate claims, both checkable:
+
+1. **Build output is byte-identical across runs.** `main.ts` copies fixed files and writes a dossier with no timestamp. Run it twice into two directories and `diff -r` comes back empty — see `qa-determinism.sh` in the run directory.
+2. **The arena floor renders identically on every load.** Its speckle texture is generated from the fixed seed `20261202`.
+
+What is *not* deterministic: live play. Without `?seed=N` the spawn RNG is seeded from `Math.random`, and enemy fire timers use `Math.random` — two unseeded runs diverge.
 
 ## Structure
 
@@ -48,7 +118,6 @@ Deterministic screenshot scenes (seeded, same render every time): `game/index.ht
 - `game/src/enemyRegistry.js` — wave spawning, per-kind AI, per-wave hazards
 - `game/src/bossController.js` — Gearheart Colossus: phases, attack patterns, HP bar
 - `game/src/comboMultiplier.js` — score, chain, ×1–×8 multiplier, Graze Ring
-- `game/src/sceneStaging.js` — deterministic screenshot scenes
 - `game/src/fallbackRenderer.js` — plain-canvas painter used if a render module is absent
 - `game/src/isometricRenderer.js` — 2.5D diorama rendering
 - `game/src/lightingFx.js` — lighting, glow and screen shake
@@ -56,7 +125,7 @@ Deterministic screenshot scenes (seeded, same render every time): `game/index.ht
 - `game/src/fieldGuideOverlay.js` — Cabinet Field Guide overlay
 - `game/src/synthAudio.js` — 100% offline WebAudio sound effects
 
-All art is drawn in code and all sound is synthesized in the browser — an original game, no borrowed assets.
+All art is drawn in code and all sound is synthesized in the browser — an original game, no borrowed assets. Every file under `game/src/` is under 350 lines.
 
 ## Hand-in
 
