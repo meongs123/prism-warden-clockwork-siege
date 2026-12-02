@@ -5,20 +5,20 @@
 // presses H (gameLoop sets S.showGuide = true). Drawn over the game.
 // API: window.PrismGuide = { draw(ctx, S) }
 // Draws only when S.showGuide === true OR S.mode === 'attract'.
-// Everything is canvas vector art — no images, no external assets.
+// Enemy icons are baked sprites from spriteBaker (window.PrismSprites) —
+// no plain geometric shapes anywhere (standing no-geometry rule, D12).
 
 // Fallback rows, identical to counterMatrix.js — used only when the game
 // module has not published window.COUNTER_TABLE yet.
 const GUIDE_ENEMIES_FALLBACK = [
-  { kind: 'ironclad', name: 'IRONCLAD', color: '#8d99ae', shape: 'square', trait: 'Heavy armoured shell. Slow, hits hard.', counter: 'DASH — dash through it to shatter its armour.' },
-  { kind: 'spitter', name: 'SPITTER', color: '#e26ee5', shape: 'triangle', trait: 'Spits arcing shots from range.', counter: 'PARRY — reflect its spit back at it.' },
-  { kind: 'swarm', name: 'SWARM', color: '#ffb020', shape: 'cluster', trait: 'Fast pack of three. Weak alone, deadly together.', counter: 'PULSE — one shockwave sweeps the pack.' },
-  { kind: 'dasher', name: 'DASHER', color: '#2ee6d6', shape: 'dart', trait: 'Telegraphs, then lunges in a straight line.', counter: 'GRAZE — kill it inside the Graze Ring.' },
-  { kind: 'shielder', name: 'SHIELDER', color: '#8b7bff', shape: 'hexagon', trait: 'Front shield blocks every shot.', counter: 'FLANK — circle round and shoot its back.' },
-  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', shape: 'needle', trait: 'Long thin shots from the arena edge.', counter: 'RUSH — dash in before it locks on.' },
-  { kind: 'bomber', name: 'BOMBER', color: '#ff3b30', shape: 'bomb', trait: 'Walks to the core and detonates.', counter: 'RANGE — pop it from far away.' },
+  { kind: 'ironclad', name: 'IRONCLAD', color: '#8d99ae', trait: 'Heavy armoured shell. Slow, hits hard.', counter: 'DASH — dash through it to shatter its armour.' },
+  { kind: 'spitter', name: 'SPITTER', color: '#e26ee5', trait: 'Spits arcing shots from range.', counter: 'PARRY — reflect its spit back at it.' },
+  { kind: 'swarm', name: 'SWARM', color: '#ffb020', trait: 'Fast pack of three. Weak alone, deadly together.', counter: 'PULSE — one shockwave sweeps the pack.' },
+  { kind: 'dasher', name: 'DASHER', color: '#2ee6d6', trait: 'Telegraphs, then lunges in a straight line.', counter: 'GRAZE — kill it inside the Graze Ring.' },
+  { kind: 'shielder', name: 'SHIELDER', color: '#8b7bff', trait: 'Front shield blocks every shot.', counter: 'FLANK — circle round and shoot its back.' },
+  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', trait: 'Long thin shots from the arena edge.', counter: 'RUSH — dash in before it locks on.' },
+  { kind: 'bomber', name: 'BOMBER', color: '#ff3b30', trait: 'Walks to the core and detonates.', counter: 'RANGE — pop it from far away.' },
 ];
-const GUIDE_SHAPES = { hex: 'hexagon', diamond: 'triangle', tri: 'cluster', arrow: 'dart', shield: 'hexagon', cross: 'needle', circle: 'bomb' };
 /** Guide rows from the single source (window.COUNTER_TABLE); fallback above. */
 function guideRows() {
   const table = window.COUNTER_TABLE;
@@ -27,7 +27,7 @@ function guideRows() {
   const traits = Object.fromEntries(GUIDE_ENEMIES_FALLBACK.map((e) => [e.kind, e.trait]));
   return kinds.filter((k) => table[k]).map((k) => ({
     kind: k, name: table[k].name, color: table[k].color,
-    shape: GUIDE_SHAPES[table[k].shape] || 'square', trait: traits[k] || '',
+    trait: traits[k] || '',
     counter: `${table[k].counter} — ${table[k].tip}`,
   }));
 }
@@ -69,57 +69,16 @@ const BOSS_PATTERNS = [
   'PHASE 3 — SPIRAL + CHARGE: 8-bullet spiral, then a charge at 420. Dash through it while invulnerable.',
 ];
 
-function drawGuideMiniature(ctx, shape, color, x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.fillStyle = color;
-  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-  ctx.lineWidth = 2;
-  if (shape === 'square') {
-    ctx.fillRect(-11, -11, 22, 22);
-    ctx.strokeRect(-11, -11, 22, 22);
-  } else if (shape === 'triangle') {
-    ctx.beginPath();
-    ctx.moveTo(0, -13);
-    ctx.lineTo(12, 10);
-    ctx.lineTo(-12, 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (shape === 'cluster') {
-    for (const [ox, oy] of [[-7, 5], [7, 5], [0, -7]]) {
-      ctx.beginPath();
-      ctx.arc(ox, oy, 6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (shape === 'dart') {
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(6, 10);
-    ctx.lineTo(0, 5);
-    ctx.lineTo(-6, 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (shape === 'hexagon') {
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI / 3) * i - Math.PI / 2;
-      if (i === 0) ctx.moveTo(Math.cos(a) * 12, Math.sin(a) * 12);
-      else ctx.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (shape === 'needle') {
-    ctx.fillRect(-2, -14, 4, 28);
-  } else if (shape === 'bomb') {
-    ctx.beginPath();
-    ctx.arc(0, 1, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.restore();
+/** Enemy miniature: the real baked sprite for this kind, drawn ~22px
+ * (128px sprite at scale 0.17), centred on (x, y). Same access pattern
+ * as isometricRenderer.js (window.PrismSprites, loaded before this file).
+ * No geometric fallback: if the baker is unavailable the slot stays
+ * empty rather than drawing a plain shape (standing no-geometry rule). */
+const GUIDE_MINI_SCALE = 0.17;
+function drawGuideMiniature(ctx, kind, x, y) {
+  const api = window.PrismSprites;
+  if (!api || typeof api.drawSprite !== 'function') return;
+  try { api.drawSprite(ctx, kind, x, y, GUIDE_MINI_SCALE, {}); } catch { /* a miniature must never break the frame */ }
 }
 
 function drawGuidePanel(ctx, S, w, h) {
@@ -162,7 +121,7 @@ function drawGuidePanel(ctx, S, w, h) {
   const GUIDE_ENEMIES = guideRows();
   GUIDE_ENEMIES.forEach((enemy, i) => {
     const rowY = rowStartY + i * rowH;
-    drawGuideMiniature(ctx, enemy.shape, enemy.color, x + 52, rowY);
+    drawGuideMiniature(ctx, enemy.kind, x + 52, rowY);
     ctx.fillStyle = '#2b2118';
     ctx.font = 'bold 15px monospace';
     ctx.fillText(enemy.name, x + 78, rowY - 2);
