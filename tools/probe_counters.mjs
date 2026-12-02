@@ -17,7 +17,7 @@ import { WORKDIR, serve, launchBrowser, attachCollectors, state, clickStart, sle
 
 const PORT = parseInt(process.argv[2] || '8943', 10);
 const REPORT = path.join(WORKDIR, 'qa-probe-counters.json');
-const BUDGET_MS = 600000; // 10 min
+const BUDGET_MS = 720000; // 12 min
 const KINDS = ['swarm', 'dasher', 'spitter', 'ironclad', 'shielder', 'sniper', 'bomber'];
 const WARDEN = { x: 640, y: 405 };
 
@@ -125,16 +125,15 @@ const allDone = (map) => KINDS.every((k) => (map[k] || 0) > 0);
           await driveBot(page, held, { tx: Math.max(120, Math.min(1160, keep.x)), ty: Math.max(180, Math.min(630, keep.y)), ax: tgt.x, ay: tgt.y, fire: false });
           break;
         }
-        case 'ironclad':
-        case 'sniper': { // DASH / RUSH: whittle, then kill with a shot mid-dash.
-          // Kill window: ironclad 30hp = shockwave 10 + one mid-dash shot 20;
-          // sniper 20hp = one mid-dash shot. The killing shot must LAND while
-          // dashT > 0 (0.18s window, killMethodFor in gameLoop.js), so the
-          // approach is made WITHOUT firing — fireCd drains to 0, and the
-          // shot held after the dash fires on the next frame and lands
-          // ~0.14s into the dash at <80px. Firing during the approach
-          // overshoots the whittle (in-flight shots kill it as 'shot').
-          const killHp = tactic === 'ironclad' ? 30 : 20;
+        case 'ironclad': { // DASH: whittle, then kill with a shot mid-dash.
+          // Kill window: ironclad 30hp = shockwave 10 + one mid-dash shot 20.
+          // The killing shot must LAND while dashT > 0 (0.18s window,
+          // killMethodFor in gameLoop.js), so the approach is made WITHOUT
+          // firing — fireCd drains to 0, and the shot held after the dash
+          // fires on the next frame and lands ~0.14s into the dash at <80px.
+          // Firing during the approach overshoots the whittle (in-flight
+          // shots kill it as 'shot').
+          const killHp = 30;
           if (tgt.hp > killHp) {
             // Whittle from ~200px (armour halves shot dmg on ironclad: 10/hit).
             const keep = tgt.dist < 170 ? { x: s.px + (s.px - tgt.x), y: s.py + (s.py - tgt.y) } : { x: tgt.x, y: tgt.y };
@@ -148,6 +147,37 @@ const allDone = (map) => KINDS.every((k) => (map[k] || 0) > 0);
           }
           break;
         }
+        case 'sniper': { // RUSH: single-shot whittle + (10,30] dash window.
+          // Ported from probe_sniper.mjs (proven 3/3 there): the old shared
+          // branch used killHp 20 + continuous fire, which overshoots the
+          // whittle (43 -> 23 -> 3 between polls) so the dash window was
+          // never observed — sniper stayed 0x in v2.0 and v2.1 run 1.
+          // Window is (10,30]: the shockwave itself does 10, so hp 23 dies
+          // to shockwave 10 + mid-dash shot 20. hp <= 10 must NOT be dashed
+          // (shockwave alone would kill as 'dash', not 'rush').
+          if (tgt.hp > 30) {
+            const keep = tgt.dist < 170 ? { x: s.px + (s.px - tgt.x), y: s.py + (s.py - tgt.y) } : { x: tgt.x, y: tgt.y };
+            await driveBot(page, held, { tx: Math.max(120, Math.min(1160, keep.x)), ty: Math.max(180, Math.min(630, keep.y)), ax: tgt.x, ay: tgt.y, fire: false });
+            const hpBefore = tgt.hp;
+            await page.mouse.down(); await sleep(60); await page.mouse.up();
+            for (let w = 0; w < 6; w++) {
+              await sleep(100);
+              const s2 = await state(page);
+              if (!s2 || s2.mode !== 'playing') break;
+              const sn2 = (s2.enemies || []).find((e) => e.id === tgt.id);
+              if (!sn2 || sn2.hp !== hpBefore) break;
+            }
+          } else if (tgt.hp > 10) {
+            if (tgt.dist < 80 && s.dashCd <= 0 && now - lastDashAt > 1300) {
+              await page.keyboard.press('Space'); lastDashAt = now;
+            }
+            const justDashed = now - lastDashAt < 400;
+            await driveBot(page, held, { tx: tgt.x, ty: tgt.y, ax: tgt.x, ay: tgt.y, fire: justDashed });
+          } else {
+            await driveBot(page, held, { tx: tgt.x, ty: tgt.y, ax: tgt.x, ay: tgt.y, fire: true });
+          }
+          break;
+        }
         case 'shielder': { // FLANK: shoot it in the back (from beyond it, away from Warden)
           const dx = tgt.x - WARDEN.x, dy = tgt.y - WARDEN.y;
           const len = Math.hypot(dx, dy) || 1;
@@ -156,12 +186,27 @@ const allDone = (map) => KINDS.every((k) => (map[k] || 0) > 0);
           await driveBot(page, held, { tx: Math.max(120, Math.min(1160, fx)), ty: Math.max(180, Math.min(630, fy)), ax: tgt.x, ay: tgt.y, fire: atFlank });
           break;
         }
-        case 'bomber': { // RANGE: kill from >260px
-          if (tgt.dist < 280) {
+        case 'bomber': { // RANGE: judged at HIT time (dist > 260 when the
+          // killing shot lands, killMethodFor in gameLoop.js). The old
+          // tactic fired continuously from ~280px while standing still —
+          // the bomber closes ~30px during the 0.44s flight, so the kill
+          // landed at <260 ('shot', not 'range'). Single shots from >320px
+          // + kiting back between shots keeps the landing distance above
+          // the line; one shot per cycle, wait for it to land first.
+          if (tgt.dist < 320) {
             const away = { x: s.px + (s.px - tgt.x), y: s.py + (s.py - tgt.y) };
             await driveBot(page, held, { tx: Math.max(120, Math.min(1160, away.x)), ty: Math.max(180, Math.min(630, away.y)), ax: tgt.x, ay: tgt.y, fire: false });
           } else {
-            await driveBot(page, held, { tx: s.px, ty: s.py, ax: tgt.x, ay: tgt.y, fire: true });
+            await driveBot(page, held, { tx: s.px, ty: s.py, ax: tgt.x, ay: tgt.y, fire: false });
+            const hpBefore = tgt.hp;
+            await page.mouse.down(); await sleep(60); await page.mouse.up();
+            for (let w = 0; w < 8; w++) {
+              await sleep(100);
+              const s2 = await state(page);
+              if (!s2 || s2.mode !== 'playing') break;
+              const b2 = (s2.enemies || []).find((e) => e.id === tgt.id);
+              if (!b2 || b2.hp !== hpBefore) break;
+            }
           }
           break;
         }

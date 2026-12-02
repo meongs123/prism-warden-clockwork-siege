@@ -7,6 +7,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+
+const PY = '/home/hatch/workspace/tools/playwright-venv/bin/python';
 
 const require = createRequire(import.meta.url);
 export const { chromium } = require('/home/hatch/workspace/makefun/pw-tools/node_modules/playwright-core');
@@ -104,8 +107,16 @@ export async function clickStart(page, cx = 640, cy = 360) {
 }
 
 /**
- * Screenshot a page to `fileBase` (no extension) as PNG, re-shooting as JPEG q85
- * when the PNG exceeds 256 KiB (same rule as qa-shots.js). Returns { file, format, bytes }.
+ * Screenshot a page to `fileBase` (no extension) as PNG, converting THOSE
+ * SAME BYTES to JPEG q85 with PIL when the PNG exceeds 256 KiB (same rule
+ * as qa-shots.js). The old code re-screenshotted for the JPEG ~1-2s later,
+ * which captured a DIFFERENT moment: in mission_driver v2.1,
+ * 03-boss-wave.jpg came out byte-identical to 04-gameover-scores.jpg
+ * (both the game-over frame — cover log said overdriveT 4.6s, the JPEG
+ * showed 2.6s) because the player died between the PNG capture and the
+ * JPEG re-shoot. Converting the captured bytes cannot change the moment.
+ * Falls back to a re-screenshot only if PIL itself fails.
+ * Returns { file, format, bytes }.
  */
 export async function saveShot(page, fileBase) {
   fs.mkdirSync(path.dirname(fileBase), { recursive: true });
@@ -114,7 +125,14 @@ export async function saveShot(page, fileBase) {
   let finalPath = pngPath, size = fs.statSync(pngPath).size, format = 'png';
   if (size > MAX_SHOT_BYTES) {
     const jpgPath = fileBase + '.jpg';
-    await page.screenshot({ path: jpgPath, type: 'jpeg', quality: 85 });
+    let converted = false;
+    try {
+      execFileSync(PY, ['-c',
+        'import sys; from PIL import Image; im = Image.open(sys.argv[1]).convert("RGB"); im.save(sys.argv[2], quality=85)',
+        pngPath, jpgPath], { stdio: 'pipe' });
+      converted = true;
+    } catch (e) { console.log(`  (saveShot: PIL convert failed for ${fileBase}, falling back to re-screenshot)`); }
+    if (!converted) await page.screenshot({ path: jpgPath, type: 'jpeg', quality: 85 });
     const jpgSize = fs.statSync(jpgPath).size;
     if (jpgSize < size) { fs.unlinkSync(pngPath); finalPath = jpgPath; size = jpgSize; format = 'jpeg'; }
     else fs.unlinkSync(jpgPath);
