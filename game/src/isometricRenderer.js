@@ -46,9 +46,10 @@ function drawFallbackMarker(ctx, x, y, radius, color) {
 }
 
 /** Draw scale per kind (1 = 128px on screen). Tuned so figures read at
- * 768x480: boss 1.0, swarm 0.45, player 0.55 (the baker's suggestions). */
+ * 768x480 — and at 300px cover width: boss 1.35, swarm 0.45, player 0.74
+ * (cover scale ~1.35x on Warden & Overlord, v2.1). */
 const ENEMY_SCALE = { ironclad: 0.55, spitter: 0.5, swarm: 0.45, dasher: 0.5, shielder: 0.55, sniper: 0.5, bomber: 0.5 };
-const PLAYER_SCALE = 0.55, BOSS_SCALE = 1.0, WARDEN_SCALE = 0.9;
+const PLAYER_SCALE = 0.74, BOSS_SCALE = 1.35, WARDEN_SCALE = 0.9;
 
 function projectIso(wx, wy, view) {
   return { x: view.w / 2 + (wx - CENTRE - (wy - CENTRE)) * ISO_X,
