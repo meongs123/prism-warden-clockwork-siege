@@ -26,6 +26,19 @@ function traceDiamondPath(ctx, corners) {
   ctx.closePath();
 }
 
+// Fixed-seed RNG (mulberry32) so the floor speckle is identical on every
+// load — the same URL must always render the same screenshot.
+function seededSpeckleRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function buildProceduralFloorTexture() {
   // Engraved stone/metal tiles: 512x512 offscreen canvas, sampled as a
   // repeating pattern inside the arena diamond. Rivets + rune circles.
@@ -50,9 +63,10 @@ function buildProceduralFloorTexture() {
       g.beginPath(); g.arc(tx * tile + tile / 2, ty * tile + tile / 2, 5, 0, Math.PI * 2); g.stroke();
     }
   }
+  const speckle = seededSpeckleRng(20261202);
   for (let i = 0; i < 900; i++) { // speckle wear so the floor never looks flat
-    g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
-    g.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+    g.fillStyle = speckle() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+    g.fillRect(speckle() * size, speckle() * size, 2, 2);
   }
   return c;
 }
@@ -176,12 +190,27 @@ function drawThinEnemyHpBar(ctx, x, y, radius, hp, maxHp) {
   ctx.fillStyle = ratio > 0.5 ? '#7ee081' : '#ffb020'; ctx.fillRect(x - 16, y - radius - 12, 32 * ratio, 4);
 }
 
+// Clamp a world position inside the visible arena diamond. Spawn data lives
+// in screen-ish coords (up to 1190x660) while the renderer maps the 800x800
+// world square, so unclamped raiders project into the dark space outside the
+// diamond (or above the canvas). The x+y floor keeps raised sprites (18px
+// lift + ~20px body + HP bar) fully on-screen. Render-only: spawn logic
+// and hit detection keep the original coordinates.
+const ARENA_MIN_SUM = 640;
+function clampToArena(x, y) {
+  const cx = Math.max(0, Math.min(ARENA, x));
+  let cy = Math.max(0, Math.min(ARENA, y));
+  if (cx + cy < ARENA_MIN_SUM) cy = Math.min(ARENA, ARENA_MIN_SUM - cx);
+  return { x: cx, y: cy };
+}
+
 function drawEnemiesAndBoss(ctx, S, view) {
   const list = (S.enemies || []).slice();
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y)); // painter's order: far first
   for (const enemy of list) {
+    const clamped = clampToArena(enemy.x, enemy.y);
     const radius = enemy.kind === 'swarm' ? 14 : 20;
-    const p = projectIsoRaised(enemy.x, enemy.y, 18, view), base = projectIso(enemy.x, enemy.y, view);
+    const p = projectIsoRaised(clamped.x, clamped.y, 18, view), base = projectIso(clamped.x, clamped.y, view);
     drawDirectionalDropShadow(ctx, base.x, base.y, radius, radius * 0.35, 0.45);
     ctx.save(); ctx.translate(p.x, p.y); drawEnemySilhouette(ctx, enemy.kind, radius, S.time || 0); ctx.restore();
     drawThinEnemyHpBar(ctx, p.x, p.y, radius, enemy.hp, enemy.maxHp);

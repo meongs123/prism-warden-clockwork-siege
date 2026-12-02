@@ -10,8 +10,8 @@
 // S.hitstop, S.hazard {kind}, S.warden {hp,maxHp}, S.boss. All optional.
 
 const ARENA_CENTRE = 400;
-const ISO_X = 0.72;
-const ISO_Y = 0.36;
+const LIGHT_ISO_X = 0.72;
+const LIGHT_ISO_Y = 0.36;
 
 function projectLightCentre(ctx, S) {
   const view = { w: ctx.canvas.width, h: ctx.canvas.height };
@@ -20,8 +20,8 @@ function projectLightCentre(ctx, S) {
   const wx = S.warden && typeof S.warden.x === 'number' ? S.warden.x : ARENA_CENTRE;
   const wy = S.warden && typeof S.warden.y === 'number' ? S.warden.y : ARENA_CENTRE;
   return {
-    x: cx + (wx - ARENA_CENTRE - (wy - ARENA_CENTRE)) * ISO_X,
-    y: top + (wx - ARENA_CENTRE + (wy - ARENA_CENTRE)) * ISO_Y - 40,
+    x: cx + (wx - ARENA_CENTRE - (wy - ARENA_CENTRE)) * LIGHT_ISO_X,
+    y: top + (wx - ARENA_CENTRE + (wy - ARENA_CENTRE)) * LIGHT_ISO_Y - 40,
     w: view.w,
     h: view.h,
   };

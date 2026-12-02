@@ -83,7 +83,10 @@ export function updateBoss(S, dt, rng) {
   if (nextPhase !== boss.phase) {
     boss.phase = nextPhase;
     S.shake = Math.max(S.shake, 8);
-    S.floaters.push({ x: boss.x, y: boss.y - 80, text: `PHASE ${nextPhase}`, t: 0, color: '#ff3b30' });
+    S.floaters.push({ x: 278, y: 708, text: `PHASE ${nextPhase}`, t: 0, color: '#ff3b30' });
+    // World (278,708) projects to screen ~(330,148) at 1280x720 — beside the
+    // boss HP bar, never on the boss sprite (the old boss.x/boss.y-80 anchor
+    // rendered the label directly over the Colossus).
     if (boss.phase === 3) radialBurst(S, boss, 16, 200);
   }
 

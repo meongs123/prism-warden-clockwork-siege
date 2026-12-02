@@ -46,7 +46,10 @@ function stageBossScene(S, rng, startGame) {
   S.boss.phase = 2;
   spawnWaveEnemies(S, rng, 5);
   S.enemies = S.enemies.slice(0, 6);
-  addFloater(S, 640, 200, 'PHASE 2', '#ff3b30');
+  // PHASE 2 label beside the boss HP bar, NOT on the boss sprite: world
+  // (278,708) projects to screen ~(330,148) at 1280x720 — immediately left
+  // of the boss bar (x 380..900, y 140..156), clear of the Colossus sprite.
+  addFloater(S, 278, 708, 'PHASE 2', '#ff3b30');
 }
 
 /** Game over: final score, run stats and a filled high-score table. */

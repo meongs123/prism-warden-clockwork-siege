@@ -152,7 +152,9 @@ function drawEnemyCountersPanel(ctx, S, w, h) {
   // Right-hand panel: every enemy kind + its counter. Always visible so
   // the system is provable in a single screenshot.
   const panelW = 218;
-  const panelH = 24 + ENEMY_COUNTERS.length * 30 + 12;
+  // +18px foot room: the GRAZE RING reminder sits below the last weakness
+  // line with a clean gap instead of colliding with it / the panel edge.
+  const panelH = 24 + ENEMY_COUNTERS.length * 30 + 12 + 18;
   const x = w - panelW - 14;
   const y = Math.min(180, h - panelH - 60);
   ctx.fillStyle = 'rgba(8, 10, 18, 0.78)';
@@ -187,7 +189,7 @@ function drawEnemyCountersPanel(ctx, S, w, h) {
   // Graze Ring risk-reward reminder at the panel foot.
   ctx.fillStyle = '#2ee6d6';
   ctx.font = 'bold 10px monospace';
-  ctx.fillText('GRAZE RING: risk close = x2-x8', x + 10, y + panelH - 8);
+  ctx.fillText('GRAZE RING: risk close = x2-x8', x + 10, y + panelH - 10);
 }
 
 function drawHazardBanner(ctx, S, w) {
