@@ -90,9 +90,9 @@ function drawGuideMiniature(ctx, kind, x, y) {
 
 function drawGuidePanel(ctx, S, w, h) {
   const panelW = Math.min(880, w - 80);
-  const panelH = Math.min(660, h - 60);
+  const panelH = Math.min(648, h - 60);
   const x = (w - panelW) / 2;
-  const y = Math.max(10, (h - panelH) / 2 - 20); // D6: panel bottom y670 at 720p, so the Warden HP bar (y686) stays visible below the parchment.
+  const y = Math.max(10, (h - panelH) / 2 - 32); // C7: panel bottom y658 at 720p (was y670), so the Warden HP bar (y686) + footer sit clear of the bottom edge.
   // Parchment card with a blueprint-blue inner frame.
   ctx.fillStyle = 'rgba(4, 5, 10, 0.72)';
   ctx.fillRect(0, 0, w, h);

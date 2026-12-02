@@ -27,7 +27,7 @@ function drawFallbackMarker(ctx, x, y, radius, color) {
 // Draw scale per kind (1 = 128px). v2.3: boss 1.32 (fully in frame),
 // player 1.12 — the Warden is the cover hero now, not a mid-arena pawn.
 const ENEMY_SCALE = { ironclad: 0.6, spitter: 0.55, swarm: 0.5, dasher: 0.55, shielder: 0.6, sniper: 0.55, bomber: 0.55 };
-const PLAYER_SCALE = 1.12, BOSS_SCALE = 1.45, WARDEN_SCALE = 0.9;
+const PLAYER_SCALE = 1.12, BOSS_SCALE = 1.25, WARDEN_SCALE = 0.9;
 function projectIso(wx, wy, view) {
   return { x: view.w / 2 + (wx - CENTRE - (wy - CENTRE)) * ISO_X,
            y: view.h * 0.28 + (wx - CENTRE + (wy - CENTRE)) * ISO_Y };
@@ -263,9 +263,9 @@ function drawEnemiesAndBoss(ctx, S, view) {
   const boss = S.boss; if (!boss) return;
   const bc = clampToArena(boss.x, boss.y);
   let p = projectIsoRaised(bc.x, bc.y, 48 * BOSS_SCALE, view);
-  // v2.3: render-only safety clamp — the Overlord's sprite must stay fully
-  // inside the frame (world pos / hitbox untouched, only the drawn sprite).
-  p = { x: Math.max(150, Math.min(1050, p.x)), y: Math.max(150, Math.min(560, p.y)) };
+  // v2.3: render-only safety clamp — sprite stays fully in frame and clear
+  // of the counters panel (x>=1048); world pos / hitbox untouched.
+  p = { x: Math.max(150, Math.min(950, p.x)), y: Math.max(150, Math.min(560, p.y)) };
   if (!drawSpriteSafe(ctx, 'boss', p.x, p.y, BOSS_SCALE, { anchor: 'center', shadow: true })) {
     drawFallbackMarker(ctx, p.x, p.y, 46, '#ff2e63');
   } else if (gears && gears.boss) {
@@ -301,14 +301,14 @@ function drawShotsParticlesFloaters(ctx, S, view) {
       ctx.globalAlpha = 1;
     }
   }
-  // D13 mitigation: every floater gets a dark outline (readable over bars).
   ctx.textAlign = 'center'; ctx.font = 'bold 15px monospace';
   for (const floater of S.floaters || []) {
     const age = floater.t || 0, p = projectIsoRaised(floater.x, floater.y, 34 + age * 26, view);
+    p.y = Math.max(p.y, 28); const txt = String(floater.text).replace('GEARHEART COLOSSUS', 'CLOCKWORK OVERLORD').replace('COLOSSUS DOWN', 'OVERLORD DOWN'); // RT-4: rename at DRAW time only (state keeps frozen names) + pin y>=28 so floaters never clip the top edge; dark outline below is the D13 readability fix.
     ctx.globalAlpha = Math.max(0, 1 - age / 1.1);
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-    ctx.strokeText(String(floater.text), p.x, p.y);
-    ctx.fillStyle = floater.color || '#ffe27a'; ctx.fillText(String(floater.text), p.x, p.y); ctx.globalAlpha = 1;
+    ctx.strokeText(txt, p.x, p.y);
+    ctx.fillStyle = floater.color || '#ffe27a'; ctx.fillText(txt, p.x, p.y); ctx.globalAlpha = 1;
   }
 }
 function drawHazardGroundTint(ctx, S, view) {
