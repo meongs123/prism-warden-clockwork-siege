@@ -46,7 +46,7 @@ export const COUNTER_TABLE = {
     name: 'SNIPER', color: '#7ee081', dark: '#5e35b1', shape: 'cross',
     hp: 35, speed: 28, radius: 16, score: 160,
     weakness: 'rush', counter: 'RUSH',
-    tip: 'It needs a full second to lock on — dash in and break its aim.',
+    tip: 'It needs ~1.8 s to lock on — dash in and break its aim.',
   },
   bomber: {
     name: 'BOMBER', color: '#ff3b30', dark: '#8f4300', shape: 'circle',

@@ -89,7 +89,7 @@ function loseLife(cause) {
   S.shots = S.shots.filter((s) => s.from === 'player' || s.from === 'reflected');
   if (S.lives <= 0) { endGame(); return; }
   S.player.x = 640; S.player.y = 580; S.player.hp = 3; S.invulnT = 2;
-  if (cause === 'warden') { S.warden.hp = 60; addFloater(S, WARDEN_POS.x, WARDEN_POS.y - 60, 'WARDEN REBUILT', '#4cc9f0'); }
+  if (cause === 'warden') { S.warden.hp = 60; addFloater(S, WARDEN_POS.x, WARDEN_POS.y + 120, 'WARDEN REBUILT', '#4cc9f0'); } // +120, not -60: the floater rises 26/s and fades at 1.1s, so from here its whole visible path (screen y~255..270) stays below the boss HP bar (y141..192) and the hazard banner plate (y227..253) — the HUD draws over floaters, so -60 put it behind the boss bar.
   else addFloater(S, S.player.x, S.player.y - 30, 'WARDEN DOWN — ' + S.lives + (S.lives === 1 ? ' LIFE' : ' LIVES') + ' LEFT', '#ff5d8f');
 }
 function tryDash() {

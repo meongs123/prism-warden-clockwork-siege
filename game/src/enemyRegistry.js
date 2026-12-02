@@ -164,7 +164,7 @@ export function updateEnemies(S, dt, rng) {
         if (dPlayer > 400) moveToward(e, S.player.x, S.player.y, dt);
         else if (dPlayer < 300) moveToward(e, e.x + (e.x - S.player.x), e.y + (e.y - S.player.y), dt);
         e.aimT += dt;
-        if (e.aimT > 1.4) {
+        if (e.aimT > 1.8) {
           e.aimT = 0;
           fireEnemyShot(S, e.x, e.y, S.player.x, S.player.y, 520, 'enemy');
         }
