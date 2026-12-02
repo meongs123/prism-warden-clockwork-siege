@@ -148,17 +148,26 @@ function drawBossHpBar(ctx, S, w) {
   const boss = S.boss;
   if (!boss) return;
   const ratio = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
-  // Boss header stack, spaced so nothing touches: WAVE pill ends y126,
-  // title baseline y154, bar y162..178, hazard banner baseline y230.
-  // Bar narrowed to 480 so its right end (x880) clears the Colossus
-  // sprite (left edge ~x896 at 1280x720).
+  // Boss header stack: WAVE pill ends y126, title baseline y152 (plate
+  // y131..159), bar y166..182, hazard banner baseline y236. Bar narrowed
+  // to 480 so its right end (x880) clears the Colossus sprite (~x896).
+  // Title and banner sit over the warm crystal glow, so each gets a dark
+  // backing plate first — bare red on bright gold was unreadable at
+  // 768x480 (QA v2).
   const barW = 480;
   const x = (w - barW) / 2;
-  const y = 162;
+  const y = 166;
+  const title = `CLOCKWORK OVERLORD — PHASE ${boss.phase || 1}`;
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ff2e63';
   ctx.font = 'bold 16px monospace';
-  ctx.fillText(`CLOCKWORK OVERLORD — PHASE ${boss.phase || 1}`, w / 2, y - 8);
+  const titleW = ctx.measureText(title).width;
+  ctx.fillStyle = 'rgba(4, 5, 10, 0.78)';
+  ctx.fillRect(w / 2 - titleW / 2 - 12, y - 35, titleW + 24, 28);
+  ctx.strokeStyle = 'rgba(255, 210, 122, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(w / 2 - titleW / 2 - 12, y - 35, titleW + 24, 28);
+  ctx.fillStyle = '#ff2e63';
+  ctx.fillText(title, w / 2, y - 14);
   ctx.fillStyle = 'rgba(0,0,0,0.65)';
   ctx.fillRect(x, y, barW, 16);
   ctx.fillStyle = '#ff2e63';
@@ -225,13 +234,22 @@ function drawHazardBanner(ctx, S, w) {
     surge: 'ENERGY SURGE — RAIDERS SHOVED BACK',
     spin: 'SPINNING FLOOR — HOLD YOUR GROUND',
   };
+  const label = labels[hazard.kind] || 'HAZARD';
   ctx.textAlign = 'center';
-  ctx.fillStyle = hazard.kind === 'storm' ? '#b8d4ff' : hazard.kind === 'surge' ? '#ffb020' : '#2ee6d6';
   ctx.font = 'bold 14px monospace';
-  // Baseline y230: 52px clear of the boss bar bottom (y178) and below the
+  // Dark backing plate: the banner sits over the bright arena centre, and
+  // bare orange/blue on the crystal glow washed out at 768x480 (QA v2).
+  // Baseline y236: 54px clear of the boss bar bottom (y182) and below the
   // cover scene's '+800 GRAZE x8' floater (bottom ~y211) — y202 sat
-  // directly on top of that floater.
-  ctx.fillText(labels[hazard.kind] || 'HAZARD', w / 2, 230);
+  // directly on top of that floater, and the plate top (y217) clears it.
+  const labelW = ctx.measureText(label).width;
+  ctx.fillStyle = 'rgba(4, 5, 10, 0.78)';
+  ctx.fillRect(w / 2 - labelW / 2 - 12, 217, labelW + 24, 26);
+  ctx.strokeStyle = 'rgba(255, 210, 122, 0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(w / 2 - labelW / 2 - 12, 217, labelW + 24, 26);
+  ctx.fillStyle = hazard.kind === 'storm' ? '#b8d4ff' : hazard.kind === 'surge' ? '#ffb020' : '#2ee6d6';
+  ctx.fillText(label, w / 2, 236);
 }
 
 function drawGameOverScreen(ctx, S, w, h) {
@@ -303,15 +321,22 @@ function drawPrismHud(ctx, S) {
     drawGameOverScreen(ctx, state, w, h);
     return;
   }
-  drawScoreAndMultiplier(ctx, state, w);
-  drawLivesAndCredits(ctx, state, w);
-  drawWaveNumber(ctx, state, w);
-  drawBossHpBar(ctx, state, w);
-  drawHazardBanner(ctx, state, w);
-  // Hide the counters panel while the Field Guide is open — the guide
-  // parchment covers this corner and the two texts collided (guide shot).
+  // While the Field Guide is open its parchment covers the arena, so the
+  // whole top HUD stays hidden — score, lives, wave pill, boss bar and
+  // hazard banner all ghosted through the guide's dim overlay before
+  // (guide shot, QA v2). Warden bar + controls hint sit below the panel
+  // (panel bottom y670, bar y686) and stay visible.
   const guideOpen = state.showGuide === true || state.guideOpen === true || state.mode === 'attract';
-  if (!guideOpen) drawEnemyCountersPanel(ctx, state, w, h);
+  if (!guideOpen) {
+    drawScoreAndMultiplier(ctx, state, w);
+    drawLivesAndCredits(ctx, state, w);
+    drawWaveNumber(ctx, state, w);
+    drawBossHpBar(ctx, state, w);
+    drawHazardBanner(ctx, state, w);
+    // Counters panel: hidden with the guide — the parchment covers this
+    // corner and the two texts collided (guide shot).
+    drawEnemyCountersPanel(ctx, state, w, h);
+  }
   drawWardenHpBar(ctx, state, w, h);
   // Controls hint, bottom-left, small and out of the action.
   ctx.textAlign = 'left';
