@@ -89,13 +89,30 @@ const allDone = (map) => KINDS.every((k) => (map[k] || 0) > 0);
         if (e) { tgt = e; tactic = k; break; }
       }
       if (!tgt) {
-        // No missing kind on screen: clear the wave with plain shots at kinds
-        // whose counter is already banked, to advance to the next wave.
+        // No missing kind on screen: survival-first hunt (probe_sniper
+        // pattern — it reached wave 5 in 5 straight runs) at done kinds
+        // to advance the wave: keep 130px, fire only past 60px, never
+        // charge into the pack. The old branch charged the nearest done
+        // kind and bled lives in wave 3.
         const doneKinds = KINDS.filter((k) => (R.cumulative[k] || 0) || (s.counterKills[k] || 0));
         const e = nearestEnemy(s, doneKinds.length ? doneKinds : null);
-        if (e) await driveBot(page, held, { tx: e.x, ty: e.y, ax: e.x, ay: e.y, fire: e.dist > 120 });
-        else await driveBot(page, held, { tx: 640, ty: 405, ax: 640, ay: 300, fire: false });
+        if (e) {
+          const keep = e.dist < 130 ? { x: s.px + (s.px - e.x), y: s.py + (s.py - e.y) } : { x: e.x, y: e.y };
+          await driveBot(page, held, { tx: Math.max(120, Math.min(1160, keep.x)), ty: Math.max(180, Math.min(630, keep.y)), ax: e.x, ay: e.y, fire: e.dist > 60 });
+        } else await driveBot(page, held, { tx: 640, ty: 405, ax: 640, ay: 300, fire: false });
         await sleep(120);
+        continue;
+      }
+
+      // Kite guard (stand-off tactics only): a NON-target enemy within
+      // 70px means the pack is mobbing the bot while it fixates — back
+      // away this tick instead of tunnelling (v2.1 runs 1-2: 25+ runs,
+      // most dead in wave 3 this way). Swarm/dasher WANT closeness.
+      const mob = nearestEnemy(s);
+      if (mob && mob.id !== tgt.id && mob.dist < 70 && !['swarm', 'dasher'].includes(tactic)) {
+        const away = { x: s.px + (s.px - mob.x), y: s.py + (s.py - mob.y) };
+        await driveBot(page, held, { tx: Math.max(120, Math.min(1160, away.x)), ty: Math.max(180, Math.min(630, away.y)), ax: tgt.x, ay: tgt.y, fire: false });
+        await sleep(110);
         continue;
       }
 
