@@ -107,7 +107,7 @@ function tryDash() {
 function dashShockwave() {
   for (const e of [...S.enemies]) {
     if (Math.hypot(e.x - S.player.x, e.y - S.player.y) > 130) continue;
-    if (e.kind === 'ironclad') { e.armorBroken = true; damageEnemy(S, e, 10, 'dash'); }
+    if (e.kind === 'ironclad') { e.armorBroken = true; if (damageEnemy(S, e, 10, 'dash') === 'dead') { const g = isInsideGrazeRing(S, e.x, e.y); removeEnemyById(S, e.id, 'dash'); if (g) playSound('graze'); } }
     else if (damageEnemy(S, e, e.kind === 'swarm' ? 60 : 10, e.kind === 'swarm' ? 'pulse' : 'dash') === 'dead') { const g = isInsideGrazeRing(S, e.x, e.y); removeEnemyById(S, e.id, e.kind === 'swarm' ? 'pulse' : 'dash'); if (g) playSound('graze'); }
   }
   spawnKillBurst(S, S.player.x, S.player.y, '#4cc9f0', 10);
