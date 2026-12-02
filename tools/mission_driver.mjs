@@ -128,17 +128,25 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
       // Overdrive moment (gold aura + pulsing badge + OVERDRIVE text) or a
       // gold charge bar (charge >= 30) + big badge, if one arrives later in
       // the same fight — the file is re-taken, still one real-play frame.
-      // (3) v2.2 COMPOSITION: re-take once more when the Warden is in the
-      // lower-left of the arena (world px<=620, py>=480 — screen lower-left
-      // of the boss) with 5+ enemies around, so the cover reads
-      // hero-bottom-left vs overlord-centre-right like the concept.
+      // (3) v2.3 COMPOSITION: re-take once more when the Warden is in the
+      // lower-left (world px<=620, py>=480 — screen lower-left of the boss)
+      // with 6+ enemies of 2+ kinds around, the Warden off the Warden Core,
+      // and no hazard banner — so the cover reads hero-bottom-left vs
+      // overlord-centre-right like the concept.
       if (s.boss) {
         if (!bossSeen) { bossSeen = true; spawnGrazeKills = s.grazeKills; log(`BOSS SPAWN wave=${s.wave} hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} grazeKillsAtSpawn=${spawnGrazeKills}`); }
         const grazeActive = s.floaters.some((f) => f.includes('GRAZE')) || s.multiplier >= 4 || s.grazeKills > spawnGrazeKills;
         const coverDeluxe = s.overdriveT > 0 || (s.grazeCharge >= 30 && s.multiplier >= 4);
-        // v2.2 composition: Warden lower-left of the boss with the 4 swarm
-        // adds around (4 adds + boss + Warden = 6 figures on screen).
-        const composed = s.px <= 620 && s.py >= 480 && s.enemies.length >= 4;
+        // v2.3 COMPOSITION: re-take once more when the Warden is in the
+        // lower-left of the arena (world px<=620, py>=480 — screen lower-left
+        // of the boss) with 6+ enemies of 2+ kinds around, the Warden NOT
+        // standing on the Warden Core (world dist from (400,400) > 130, so
+        // the crystal stays visible), and no hazard banner covering the
+        // centre — so the cover reads hero-bottom-left vs overlord
+        // centre-right like the concept, dense like a luxury game.
+        const kindsSeen = new Set(s.enemies.map((e) => e.kind)).size;
+        const coreClear = Math.hypot(s.px - 400, s.py - 400) > 130;
+        const composed = s.px <= 620 && s.py >= 480 && s.enemies.length >= 6 && kindsSeen >= 2 && coreClear && !s.hazard;
         if (!shot01 && grazeActive) {
           const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
           R.shots['01-cover-combat'] = sh;
