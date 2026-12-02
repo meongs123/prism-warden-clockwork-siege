@@ -164,6 +164,28 @@ function drawWardenCore(ctx, S, view) {
 function drawPlayerWarden(ctx, S, view) {
   const player = S.player; if (!player) return;
   const p = projectIsoRaised(player.x, player.y, 48 * PLAYER_SCALE, view), base = projectIso(player.x, player.y, view);
+  // Overdrive Aura: while S.overdriveT > 0 the Warden burns gold — a
+  // pulsing glow plus a rotating dashed ring on the ground, drawn under
+  // the sprite so the figure stands inside it. Visual only, no scoring.
+  if ((S.overdriveT || 0) > 0) {
+    const pulse = 0.5 + Math.sin((S.time || 0) * 8) * 0.2;
+    const glow = ctx.createRadialGradient(base.x, base.y, 6, base.x, base.y, 78);
+    glow.addColorStop(0, `rgba(255, 176, 32, ${0.4 * pulse + 0.15})`);
+    glow.addColorStop(1, 'rgba(255, 176, 32, 0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = glow;
+    ctx.fillRect(base.x - 78, base.y - 78, 156, 156);
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 210, 122, ${0.85 * pulse + 0.15})`;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([14, 10]);
+    ctx.lineDashOffset = -(S.time || 0) * 40;
+    ctx.beginPath(); ctx.ellipse(base.x, base.y, 95, 48, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
   // Face the aim: the baked warden faces +x, so mirror it when aiming left.
   // (The player has no gear, so flipping never unseats anything.)
   const flip = (S.aimX || 0) < player.x;

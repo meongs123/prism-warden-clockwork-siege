@@ -42,6 +42,8 @@ function formatScoreNumber(score) {
 }
 
 function drawScoreAndMultiplier(ctx, S, w) {
+  // Score plate only now: the multiplier badge lives in grazeHud.js (big
+  // disc beside the Graze Charge Bar) and the chain meter moved there too.
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
   ctx.fillRect(w / 2 - 190, 6, 380, 62);
@@ -53,34 +55,7 @@ function drawScoreAndMultiplier(ctx, S, w) {
   ctx.fillText('S C O R E', w / 2, 24);
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 34px monospace';
-  ctx.fillText(formatScoreNumber(S.score), w / 2 - 46, 58);
-  // Multiplier badge: gold, grows with the chain.
-  const mult = Math.max(1, Math.min(8, S.multiplier || 1));
-  const multScale = mult >= 6 ? 1.15 : 1;
-  ctx.save();
-  ctx.translate(w / 2 + 118, 46);
-  ctx.scale(multScale, multScale);
-  ctx.fillStyle = mult >= 4 ? '#ff9a2e' : '#2ee6d6';
-  ctx.beginPath();
-  ctx.arc(0, 0, 24, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = '#101018';
-  ctx.font = 'bold 17px monospace';
-  ctx.fillText(`x${mult}`, 0, 6);
-  ctx.restore();
-  // Chain meter under the score: fills toward the next multiplier step.
-  const chain = S.chain || 0;
-  const chainFill = Math.min(1, chain / 12);
-  ctx.fillStyle = 'rgba(255,255,255,0.15)';
-  ctx.fillRect(w / 2 - 90, 72, 180, 5);
-  ctx.fillStyle = '#2ee6d6';
-  ctx.fillRect(w / 2 - 90, 72, 180 * chainFill, 5);
-  ctx.fillStyle = '#b8c4d8';
-  ctx.font = '11px monospace';
-  ctx.fillText(`CHAIN ${chain}`, w / 2, 90);
+  ctx.fillText(formatScoreNumber(S.score), w / 2, 58);
 }
 
 function drawLivesAndCredits(ctx, S, w) {
@@ -110,15 +85,17 @@ function drawLivesAndCredits(ctx, S, w) {
 }
 
 function drawWaveNumber(ctx, S, w) {
+  // Pill y106..136: the Graze Charge Bar (y74..92) and chain meter (y97)
+  // took the row above, so the whole header stack shifted down 10px.
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.fillRect(w / 2 - 70, 96, 140, 30);
+  ctx.fillRect(w / 2 - 70, 106, 140, 30);
   ctx.strokeStyle = 'rgba(127, 231, 255, 0.5)';
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(w / 2 - 70, 96, 140, 30);
+  ctx.strokeRect(w / 2 - 70, 106, 140, 30);
   ctx.fillStyle = '#7fe7ff';
   ctx.font = 'bold 18px monospace';
-  ctx.fillText(`WAVE ${S.wave || 1}`, w / 2, 117);
+  ctx.fillText(`WAVE ${S.wave || 1}`, w / 2, 127);
 }
 
 function drawWardenHpBar(ctx, S, w, h) {
@@ -148,15 +125,15 @@ function drawBossHpBar(ctx, S, w) {
   const boss = S.boss;
   if (!boss) return;
   const ratio = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
-  // Boss header stack: WAVE pill ends y126, title baseline y152 (plate
-  // y131..159), bar y166..182, hazard banner baseline y236. Bar narrowed
+  // Boss header stack: WAVE pill ends y136, title baseline y162 (plate
+  // y141..169), bar y176..192, hazard banner baseline y246. Bar narrowed
   // to 480 so its right end (x880) clears the Colossus sprite (~x896).
   // Title and banner sit over the warm crystal glow, so each gets a dark
   // backing plate first — bare red on bright gold was unreadable at
   // 768x480 (QA v2).
   const barW = 480;
   const x = (w - barW) / 2;
-  const y = 166;
+  const y = 176;
   const title = `CLOCKWORK OVERLORD — PHASE ${boss.phase || 1}`;
   ctx.textAlign = 'center';
   ctx.font = 'bold 16px monospace';
@@ -239,17 +216,17 @@ function drawHazardBanner(ctx, S, w) {
   ctx.font = 'bold 14px monospace';
   // Dark backing plate: the banner sits over the bright arena centre, and
   // bare orange/blue on the crystal glow washed out at 768x480 (QA v2).
-  // Baseline y236: 54px clear of the boss bar bottom (y182) and below the
+  // Baseline y246: 54px clear of the boss bar bottom (y192) and below the
   // cover scene's '+800 GRAZE x8' floater (bottom ~y211) — y202 sat
-  // directly on top of that floater, and the plate top (y217) clears it.
+  // directly on top of that floater, and the plate top (y227) clears it.
   const labelW = ctx.measureText(label).width;
   ctx.fillStyle = 'rgba(4, 5, 10, 0.78)';
-  ctx.fillRect(w / 2 - labelW / 2 - 12, 217, labelW + 24, 26);
+  ctx.fillRect(w / 2 - labelW / 2 - 12, 227, labelW + 24, 26);
   ctx.strokeStyle = 'rgba(255, 210, 122, 0.35)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(w / 2 - labelW / 2 - 12, 217, labelW + 24, 26);
+  ctx.strokeRect(w / 2 - labelW / 2 - 12, 227, labelW + 24, 26);
   ctx.fillStyle = hazard.kind === 'storm' ? '#b8d4ff' : hazard.kind === 'surge' ? '#ffb020' : '#2ee6d6';
-  ctx.fillText(label, w / 2, 236);
+  ctx.fillText(label, w / 2, 246);
 }
 
 function drawGameOverScreen(ctx, S, w, h) {

@@ -8,7 +8,7 @@
 import { ARENA, WARDEN_POS, createEnemy, damageEnemy, hazardForWave, removeEnemyById, spawnWaveEnemies, updateEnemies, updateHazard } from './enemyRegistry.js';
 import { COUNTER_TABLE, ENEMY_KINDS } from './counterMatrix.js';
 import { damageBoss, isBossWave, spawnBoss, updateBoss } from './bossController.js';
-import { addFloater, isInsideGrazeRing, registerBossKill, registerPlayerHit, spawnKillBurst, tickComboTimer, tickScoreFx } from './comboMultiplier.js';
+import { addFloater, addGrazeCharge, isInsideGrazeRing, registerBossKill, registerPlayerHit, spawnKillBurst, tickComboTimer, tickScoreFx } from './comboMultiplier.js';
 import { VIEW, drawFallbackArena, drawFallbackGameover, drawFallbackGuide, drawFallbackHud } from './fallbackRenderer.js';
 const STEP = 1 / 60;
 /** Single counter source for the classic-script HUD/Guide (F1). */
@@ -38,6 +38,7 @@ export function createInitialState() {
     player: { x: 640, y: 560, hp: 3 }, warden: { hp: 100, maxHp: 100 },
     enemies: [], boss: null, hazard: null, shots: [], particles: [], floaters: [],
     time: 0, shake: 0, flash: 0, hitstop: 0, chainT: 0, maxChain: 0, counterKills: {}, grazeKills: 0,
+    grazeCharge: 0, overdriveT: 0,
     waveKills: 0, waveTotal: 0, nextEnemyId: 1,
     dashT: 0, dashCd: 0, parryT: 0, parryCd: 0, invulnT: 0, fireCd: 0,
     dashDirX: 0, dashDirY: -1, aimX: 640, aimY: 300, mouseDown: false,
@@ -199,6 +200,9 @@ function updateShots(dt) {
       if (S.parryT > 0 && Math.hypot(s.x - S.player.x, s.y - S.player.y) < 100) { s.vx = -s.vx * 1.4; s.vy = -s.vy * 1.4; s.from = 'reflected'; S.flash = 0.9; playSound('parry'); }
       else if (Math.hypot(s.x - S.player.x, s.y - S.player.y) < 15) { applyPlayerHit(); dead = true; }
       else if (Math.hypot(s.x - WARDEN_POS.x, s.y - WARDEN_POS.y) < 48) { S.warden.hp = Math.max(0, S.warden.hp - 6); dead = true; }
+      // Near miss: an enemy shot that whips past within 70 units (but does
+      // not hit) feeds the Graze Charge — the risk-reward you can see.
+      else if (!s.nearMiss && Math.hypot(s.x - S.player.x, s.y - S.player.y) < 70) { addGrazeCharge(S, 8); s.nearMiss = true; }
     }
     if (dead) S.shots.splice(i, 1);
   }
@@ -236,6 +240,9 @@ function updatePlaying(dt) {
   S.dashCd = Math.max(0, S.dashCd - dt); S.parryCd = Math.max(0, S.parryCd - dt);
   S.invulnT = Math.max(0, S.invulnT - dt); S.fireCd = Math.max(0, S.fireCd - dt);
   tickComboTimer(S, dt); tickScoreFx(S, dt);
+  // Graze Charge drains 5/s when idle; Overdrive burns down on its own clock.
+  if ((S.overdriveT || 0) > 0) S.overdriveT = Math.max(0, S.overdriveT - dt);
+  else S.grazeCharge = Math.max(0, (S.grazeCharge || 0) - 5 * dt);
   const dx = (keyRight() ? 1 : 0) - (keyLeft() ? 1 : 0);
   const dy = (keyDown() ? 1 : 0) - (keyUp() ? 1 : 0);
   if (S.dashT > 0) { S.dashT -= dt; S.player.x += S.dashDirX * DASH_SPEED * dt; S.player.y += S.dashDirY * DASH_SPEED * dt; }
@@ -271,6 +278,7 @@ function drawFrame() {
   else drawFallbackArena(ctx, S);
   ctx.restore();
   if (window.PrismHud?.draw) window.PrismHud.draw(ctx, S); else drawFallbackHud(ctx, S);
+  if (window.PrismGraze?.draw) window.PrismGraze.draw(ctx, S);
   if (S.guideOpen || S.mode === 'attract') { if (window.PrismGuide?.draw) window.PrismGuide.draw(ctx, S); else drawFallbackGuide(ctx, S); }
   if (S.mode === 'gameover' && !window.PrismHud?.draw) drawFallbackGameover(ctx, S);
 }
