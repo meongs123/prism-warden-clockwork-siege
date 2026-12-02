@@ -187,7 +187,7 @@ function drawGuidePanel(ctx, S, w, h) {
   ctx.fillRect(x + 30, patternsY, panelW - 60, 2);
   ctx.fillStyle = '#2b2118';
   ctx.font = 'bold 14px monospace';
-  ctx.fillText('BOSS PATTERNS — GEARHEART COLOSSUS', x + 40, patternsY + 22);
+  ctx.fillText('BOSS PATTERNS — CLOCKWORK OVERLORD', x + 40, patternsY + 22);
   ctx.fillStyle = '#4a3a20';
   ctx.font = '12px monospace';
   BOSS_PATTERNS.forEach((pattern, i) => {

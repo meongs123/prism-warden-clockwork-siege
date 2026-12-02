@@ -60,7 +60,7 @@ HP is the Wave 1 value; HP scales `× (1 + 0.08 × (wave − 1))` and speed `× 
 
 | | |
 |---|---|
-| Name | GEARHEART COLOSSUS, every 5th wave |
+| Name | CLOCKWORK OVERLORD, every 5th wave |
 | HP | 900 at Wave 5; later boss waves: `round((900 + (wave − 5) × 140) × (1 + 0.06 × (wave − 5)))` (Wave 10: 2080) |
 | Bounty | `5000 × multiplier` points |
 | Phases | Phase 1 above 2/3 HP (radial bursts), Phase 2 above 1/3 HP (aimed spreads + swarm summons every 6.5 s), Phase 3 below 1/3 HP (spiral bursts + enraged charges) |

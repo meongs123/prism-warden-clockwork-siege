@@ -72,9 +72,15 @@ function drawChainMeter(ctx, S, w) {
   ctx.fillRect(w / 2 - 90, 97, 180, 4);
   ctx.fillStyle = '#2ee6d6';
   ctx.fillRect(w / 2 - 90, 97, 180 * chainFill, 4);
+  // v2.3 RT-3: dark pill behind the CHAIN text — bare grey on bright marble
+  // was nearly unreadable (v2.2 regression).
+  ctx.fillStyle = 'rgba(4, 5, 10, 0.8)';
+  ctx.fillRect(w / 2 + 94, 90, 86, 16);
+  ctx.strokeStyle = 'rgba(46, 230, 214, 0.5)'; ctx.lineWidth = 1;
+  ctx.strokeRect(w / 2 + 94, 90, 86, 16);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#b8c4d8';
-  ctx.font = '11px monospace';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 11px monospace';
   ctx.fillText(`CHAIN ${chain}`, w / 2 + 98, 101);
 }
 
@@ -89,7 +95,7 @@ const THREAT_PHRASES = {
 function nextWavePreview(S) {
   if (S.nextBoss) {
     return [
-      { kind: 'boss', name: 'GEARHEART COLOSSUS', color: '#ff3b30', counter: 'GRAZE + FOCUS — graze bursts, pour fire' },
+      { kind: 'boss', name: 'CLOCKWORK OVERLORD', color: '#ff3b30', counter: 'GRAZE + FOCUS — graze bursts, pour fire' },
       { kind: 'swarm', name: 'SWARM x4', color: '#ffb020', counter: 'PULSE — sweeps the pack' },
     ];
   }

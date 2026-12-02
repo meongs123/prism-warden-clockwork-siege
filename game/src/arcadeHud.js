@@ -168,7 +168,7 @@ function drawEnemyCountersPanel(ctx, S, w, h) {
   const panelH = 24 + rows.length * 30 + 12 + 18;
   const x = w - panelW - 14;
   const y = Math.min(180, h - panelH - 60);
-  ctx.fillStyle = 'rgba(8, 10, 18, 0.78)';
+  ctx.fillStyle = 'rgba(5, 6, 12, 0.97)'; // v2.3 RT-1: OPAQUE — boss-kill floaters must never ghost through this panel
   ctx.fillRect(x, y, panelW, panelH);
   ctx.strokeStyle = 'rgba(212, 175, 105, 0.7)';
   ctx.lineWidth = 1.5;

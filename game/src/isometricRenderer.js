@@ -1,14 +1,10 @@
-// isometricRenderer.js — PRISM WARDEN: CLOCKWORK SIEGE (v2.2 visual overhaul)
-// 2.5D angled-isometric arena diorama. Every figure is a baked HD sprite
-// (spriteDefs.js + spriteBaker.js): one drawImage per frame, no plain
-// geometric figures anywhere. Enemies carry a spinning gear on top. The
-// floor is procedural (offscreen texture + vector inlay); the fortress
-// backdrop is vector stonework in screen space — the black void is gone.
-// WORLD COORDS (contract with gameLoop): arena 800x800, warden at (400,400).
-// API: window.PrismRender = { draw(ctx, S, view) }, view = { w, h }.
-// Iso ~40 deg, FAT diamond (v2.2: ISO_Y 0.42, top 0.28 — the arena fills the
-// frame instead of a thin strip). Projection is render-only: world coords,
-// hitboxes, spawn logic and the bot's exact aim scheme never see it.
+// isometricRenderer.js — PRISM WARDEN (v2.3): 2.5D angled-iso arena diorama.
+// Every figure is a baked HD sprite (spriteDefs + spriteBaker): one
+// drawImage per frame, no plain geometric figures. Floor is procedural;
+// fortress backdrop is vector stonework in screen space. WORLD COORDS
+// (contract with gameLoop): arena 800x800, warden at (400,400).
+// API: window.PrismRender = { draw(ctx, S, view) }. Projection is render-only:
+// world coords, hitboxes, spawn logic and bot aim never see it.
 const ARENA = 800, CENTRE = 400, ISO_X = 0.72, ISO_Y = 0.42;
 let cachedFloorTexture = null, cachedFloorKey = '';
 let spriteMap = null, spriteBakeTried = false;
@@ -28,9 +24,10 @@ function drawFallbackMarker(ctx, x, y, radius, color) {
   ctx.fillStyle = color || '#ffffff'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.stroke();
 }
-// Draw scale per kind (1 = 128px). v2.2: boss 1.5, player 0.85 — hero + Overlord must carry the cover.
+// Draw scale per kind (1 = 128px). v2.3: boss 1.32 (fully in frame),
+// player 1.12 — the Warden is the cover hero now, not a mid-arena pawn.
 const ENEMY_SCALE = { ironclad: 0.6, spitter: 0.55, swarm: 0.5, dasher: 0.55, shielder: 0.6, sniper: 0.55, bomber: 0.55 };
-const PLAYER_SCALE = 0.85, BOSS_SCALE = 1.5, WARDEN_SCALE = 0.9;
+const PLAYER_SCALE = 1.12, BOSS_SCALE = 1.32, WARDEN_SCALE = 0.9;
 function projectIso(wx, wy, view) {
   return { x: view.w / 2 + (wx - CENTRE - (wy - CENTRE)) * ISO_X,
            y: view.h * 0.28 + (wx - CENTRE + (wy - CENTRE)) * ISO_Y };
@@ -66,16 +63,11 @@ function buildProceduralFloorTexture() {
   g.fillStyle = '#b39b6d'; g.fillRect(0, 0, size, size);
   for (let ty = 0; ty < size / tile; ty++) {
     for (let tx = 0; tx < size / tile; tx++) {
-      g.fillStyle = (tx + ty) % 2 === 0 ? '#bda878' : '#a89468';
-      g.fillRect(tx * tile, ty * tile, tile, tile);
-      g.strokeStyle = 'rgba(90,60,20,0.35)'; g.lineWidth = 2;
-      g.strokeRect(tx * tile + 4, ty * tile + 4, tile - 8, tile - 8);
-      g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 1;
-      g.strokeRect(tx * tile + 8, ty * tile + 8, tile - 16, tile - 16);
+      g.fillStyle = (tx + ty) % 2 === 0 ? '#bda878' : '#a89468'; g.fillRect(tx * tile, ty * tile, tile, tile);
+      g.strokeStyle = 'rgba(90,60,20,0.35)'; g.lineWidth = 2; g.strokeRect(tx * tile + 4, ty * tile + 4, tile - 8, tile - 8);
+      g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 1; g.strokeRect(tx * tile + 8, ty * tile + 8, tile - 16, tile - 16);
       g.fillStyle = 'rgba(255,220,140,0.55)';
-      for (const [rx, ry] of [[10, 10], [tile - 10, 10], [10, tile - 10], [tile - 10, tile - 10]]) {
-        g.beginPath(); g.arc(tx * tile + rx, ty * tile + ry, 2.5, 0, Math.PI * 2); g.fill();
-      }
+      for (const [rx, ry] of [[10, 10], [tile - 10, 10], [10, tile - 10], [tile - 10, tile - 10]]) { g.beginPath(); g.arc(tx * tile + rx, ty * tile + ry, 2.5, 0, Math.PI * 2); g.fill(); }
       g.strokeStyle = 'rgba(120,80,20,0.35)';
       g.beginPath(); g.arc(tx * tile + tile / 2, ty * tile + tile / 2, 11, 0, Math.PI * 2); g.stroke();
       g.beginPath(); g.arc(tx * tile + tile / 2, ty * tile + tile / 2, 5, 0, Math.PI * 2); g.stroke();
@@ -88,20 +80,25 @@ function buildProceduralFloorTexture() {
   }
   return c;
 }
-// ---------- FORTRESS BACKDROP (v2.2): the black void is gone ------------
-// Screen-space stonework behind the diamond: warm sky, crenellated wall +
-// towers, clock tower (top-left), iron fence, pillars with lanterns, a
-// flagstone courtyard, two monumental gears turning slowly. Fixed coords
-// (deterministic); gears turn on S.time, the same clock as everything else.
+// ---------- FORTRESS BACKDROP (v2.3) ----------
+// Screen-space stonework: warm sky, wall + towers, clock tower, iron fence,
+// lantern pillars with gargoyles, dark tree silhouettes framing the top
+// corners, flagstone courtyard, monumental gears turning on S.time.
 function drawFortressBackdrop(ctx, S, view) {
   const w = view.w, h = view.h, t = S.time || 0;
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#eedcae'); sky.addColorStop(0.35, '#d9bd85'); sky.addColorStop(1, '#8a6a44');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  sky.addColorStop(0, '#eedcae'); sky.addColorStop(0.35, '#d9bd85'); sky.addColorStop(1, '#8a6a44'); ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
   // Sun glow, top-right, warm.
   const sun = ctx.createRadialGradient(1080, 60, 10, 1080, 60, 260);
   sun.addColorStop(0, 'rgba(255,244,200,0.85)'); sun.addColorStop(1, 'rgba(255,244,200,0)');
   ctx.fillStyle = sun; ctx.fillRect(820, 0, 460, 320);
+  // Dark tree silhouettes framing the top corners (concept: the courtyard
+  // is hemmed in by old trees; their canopy hangs over the wall).
+  ctx.fillStyle = 'rgba(18,14,8,0.88)';
+  ctx.beginPath(); ctx.ellipse(30, 18, 170, 74, 0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(150, 34, 52, 0, Math.PI * 2); ctx.arc(60, 58, 44, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(1250, 10, 170, 66, -0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(1130, 28, 48, 0, Math.PI * 2); ctx.arc(1220, 52, 40, 0, Math.PI * 2); ctx.fill();
   // Fortress wall band y0..150: stone courses + crenellations + 2 towers.
   ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 0, w, 150);
   ctx.fillStyle = '#8a6a44'; ctx.fillRect(0, 138, w, 12); ctx.fillStyle = '#c9ab72'; ctx.fillRect(0, 0, w, 6);
@@ -114,19 +111,16 @@ function drawFortressBackdrop(ctx, S, view) {
   ctx.fillStyle = '#7a5a34'; ctx.fillRect(1108, 0, 14, 150); ctx.fillStyle = '#c9ab72'; ctx.fillRect(1206, 0, 14, 150);
   ctx.fillStyle = '#5a3a1e'; ctx.beginPath(); ctx.moveTo(1096, 8); ctx.lineTo(1164, -58); ctx.lineTo(1232, 8); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(1164, 78, 12, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(1164, 78, 12, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(1164, 66); ctx.lineTo(1164, 90); ctx.moveTo(1152, 78); ctx.lineTo(1176, 78); ctx.stroke();
-  // Clock tower, top-left (x~60..200): tall drum, gold clock face, roof.
+  ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(1164, 78, 12, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(1164, 66); ctx.lineTo(1164, 90); ctx.moveTo(1152, 78); ctx.lineTo(1176, 78); ctx.stroke();
+  // Clock tower, top-left (x~60..200): tall drum, big gold clock face, roof.
   ctx.fillStyle = '#9a7a50'; ctx.fillRect(64, 0, 124, 230);
   ctx.fillStyle = '#7a5a34'; ctx.fillRect(64, 0, 12, 230); ctx.fillStyle = '#c9ab72'; ctx.fillRect(176, 0, 12, 230);
   ctx.fillStyle = '#5a3a1e'; ctx.beginPath(); ctx.moveTo(52, 6); ctx.lineTo(126, -52); ctx.lineTo(200, 6); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#e8c96a'; ctx.beginPath(); ctx.arc(126, 82, 40, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(126, 82, 40, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#f7ecd0'; ctx.beginPath(); ctx.arc(126, 82, 33, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8c96a'; ctx.beginPath(); ctx.arc(126, 82, 47, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(126, 82, 47, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = '#f7ecd0'; ctx.beginPath(); ctx.arc(126, 82, 39, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2;
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.beginPath(); ctx.moveTo(126 + Math.cos(a) * 28, 82 + Math.sin(a) * 28); ctx.lineTo(126 + Math.cos(a) * 32, 82 + Math.sin(a) * 32); ctx.stroke(); }
-  ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(126, 82); ctx.lineTo(126 - 12, 82 - 18); ctx.moveTo(126, 82); ctx.lineTo(126 + 18, 82 - 8); ctx.stroke();
-  ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(126, 82, 4, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.beginPath(); ctx.moveTo(126 + Math.cos(a) * 34, 82 + Math.sin(a) * 34); ctx.lineTo(126 + Math.cos(a) * 38, 82 + Math.sin(a) * 38); ctx.stroke(); }
+  ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(126, 82); ctx.lineTo(126 - 12, 82 - 18); ctx.moveTo(126, 82); ctx.lineTo(126 + 18, 82 - 8); ctx.stroke(); ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(126, 82, 4, 0, Math.PI * 2); ctx.fill();
   // Iron fence band y150..186: rails + bars + gold finials (shows at the sides).
   ctx.fillStyle = '#241d16'; ctx.fillRect(0, 152, w, 5); ctx.fillRect(0, 178, w, 5);
   for (let x = 8; x < w; x += 16) { ctx.fillRect(x, 150, 4, 36); ctx.fillStyle = '#e8c96a'; ctx.fillRect(x - 1, 146, 6, 5); ctx.fillStyle = '#241d16'; }
@@ -142,10 +136,17 @@ function drawFortressBackdrop(ctx, S, view) {
     const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 70);
     glow.addColorStop(0, 'rgba(255,210,122,0.5)'); glow.addColorStop(1, 'rgba(255,210,122,0)');
     ctx.fillStyle = glow; ctx.fillRect(lx - 70, ly - 70, 140, 140);
+    // Gargoyle perched on the pillar cap: hunched body, folded wings, horns.
+    const gx = px + 23; ctx.fillStyle = '#4a3620';
+    ctx.beginPath(); ctx.moveTo(gx - 16, 218); ctx.lineTo(gx - 26, 196); ctx.lineTo(gx - 8, 206); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(gx + 16, 218); ctx.lineTo(gx + 26, 196); ctx.lineTo(gx + 8, 206); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(gx, 208, 9, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(gx, 194, 6, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#2b1d10';
+    ctx.beginPath(); ctx.moveTo(gx - 5, 190); ctx.lineTo(gx - 8, 184); ctx.lineTo(gx - 2, 189); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(gx + 5, 190); ctx.lineTo(gx + 8, 184); ctx.lineTo(gx + 2, 189); ctx.closePath(); ctx.fill();
   }
   // Flagstone courtyard, bottom: big warm slabs + grout.
-  ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 540, w, 180);
-  ctx.strokeStyle = 'rgba(60,40,16,0.45)'; ctx.lineWidth = 3;
+  ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 540, w, 180); ctx.strokeStyle = 'rgba(60,40,16,0.45)'; ctx.lineWidth = 3;
   for (let y = 540; y < h; y += 46) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
   for (let x = 0; x < w; x += 118) { const off = (Math.floor(x / 118) % 2) * 59; ctx.beginPath(); ctx.moveTo(x + off, 540); ctx.lineTo(x + off, h); ctx.stroke(); }
   ctx.fillStyle = 'rgba(255,220,140,0.18)'; ctx.fillRect(0, 540, w, 8);
@@ -156,11 +157,9 @@ function drawFortressBackdrop(ctx, S, view) {
   }
   // Small floor lanterns flanking the Warden bar (warm pools of light).
   for (const lx of [330, 950]) {
-    ctx.fillStyle = '#241d16'; ctx.fillRect(lx - 9, 632, 18, 22);
-    ctx.fillStyle = '#ffd27a'; ctx.fillRect(lx - 6, 636, 12, 14);
+    ctx.fillStyle = '#241d16'; ctx.fillRect(lx - 9, 632, 18, 22); ctx.fillStyle = '#ffd27a'; ctx.fillRect(lx - 6, 636, 12, 14);
     const glow = ctx.createRadialGradient(lx, 643, 2, lx, 643, 56);
-    glow.addColorStop(0, 'rgba(255,210,122,0.45)'); glow.addColorStop(1, 'rgba(255,210,122,0)');
-    ctx.fillStyle = glow; ctx.fillRect(lx - 56, 587, 112, 112);
+    glow.addColorStop(0, 'rgba(255,210,122,0.45)'); glow.addColorStop(1, 'rgba(255,210,122,0)'); ctx.fillStyle = glow; ctx.fillRect(lx - 56, 587, 112, 112);
   }
 }
 function drawTexturedArenaFloor(ctx, S, view) {
@@ -171,15 +170,22 @@ function drawTexturedArenaFloor(ctx, S, view) {
   ctx.save(); traceDiamondPath(ctx, corners); ctx.clip();
   ctx.fillStyle = ctx.createPattern(cachedFloorTexture, 'repeat');
   ctx.fillRect(0, 0, view.w, view.h);
+  // Ornate rose-window medallion at the arena heart (v2.3): concentric
+  // gold rings + 8 radial spokes + a glowing hub — the floor's centrepiece.
   ctx.strokeStyle = 'rgba(212,175,105,0.6)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 118, 42, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = 'rgba(212,175,105,0.3)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 150, 54, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.restore();
-  ctx.strokeStyle = '#14161d'; ctx.lineWidth = 10; traceDiamondPath(ctx, corners); ctx.stroke();
+  ctx.strokeStyle = 'rgba(120,80,20,0.55)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(centre.x + Math.cos(a) * 30, centre.y + Math.sin(a) * 11); ctx.lineTo(centre.x + Math.cos(a) * 116, centre.y + Math.sin(a) * 41); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(255,220,140,0.6)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 62, 22, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(212,175,105,0.4)'; ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 28, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,240,190,0.75)'; ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore(); ctx.strokeStyle = '#14161d'; ctx.lineWidth = 10; traceDiamondPath(ctx, corners); ctx.stroke();
   ctx.strokeStyle = 'rgba(212,175,105,0.5)'; ctx.lineWidth = 2; traceDiamondPath(ctx, corners); ctx.stroke();
 }
-const TREES = [{ x: 60, y: 380, s: 0.6 }, { x: 150, y: 640, s: 0.7 }, { x: 1130, y: 640, s: 0.7 }];
+const TREES = [{ x: 60, y: 380, s: 0.6 }, { x: 150, y: 640, s: 0.7 }, { x: 1130, y: 640, s: 0.7 }, { x: 70, y: 660, s: 0.85 }, { x: 1210, y: 660, s: 0.85 }];
 function drawTrees(ctx, S) {
   const api = window.PrismSprites;
   if (!api || !bakedSprites()) return;
@@ -198,34 +204,29 @@ function drawWardenCore(ctx, S, view) {
 function drawPlayerWarden(ctx, S, view) {
   const player = S.player; if (!player) return;
   const p = projectIsoRaised(player.x, player.y, 48 * PLAYER_SCALE, view), base = projectIso(player.x, player.y, view);
-  // Overdrive Aura (v2.2): gold-cyan — a pulsing glow + TWO counter-rotating
-  // dashed rings (gold inner, cyan outer) + rune ticks, drawn under the
-  // sprite so the Warden stands inside it. Visual only, no scoring.
+  // Overdrive Aura (v2.3): BIG gold-cyan glow + TWO counter-rotating rings.
   if ((S.overdriveT || 0) > 0) {
     const pulse = 0.5 + Math.sin((S.time || 0) * 8) * 0.2;
-    const glow = ctx.createRadialGradient(base.x, base.y, 6, base.x, base.y, 92);
-    glow.addColorStop(0, `rgba(255, 210, 122, ${0.45 * pulse + 0.2})`);
-    glow.addColorStop(0.55, `rgba(46, 230, 214, ${0.22 * pulse + 0.08})`);
+    const glow = ctx.createRadialGradient(base.x, base.y, 6, base.x, base.y, 150);
+    glow.addColorStop(0, `rgba(255, 210, 122, ${0.55 * pulse + 0.25})`);
+    glow.addColorStop(0.55, `rgba(46, 230, 214, ${0.3 * pulse + 0.12})`);
     glow.addColorStop(1, 'rgba(46, 230, 214, 0)');
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow;
-    ctx.fillRect(base.x - 92, base.y - 92, 184, 184); ctx.restore();
+    ctx.fillRect(base.x - 150, base.y - 150, 300, 300); ctx.restore();
     ctx.save();
     ctx.strokeStyle = `rgba(255, 210, 122, ${0.85 * pulse + 0.15})`;
-    ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -(S.time || 0) * 40;
-    ctx.beginPath(); ctx.ellipse(base.x, base.y, 95, 48, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 4; ctx.setLineDash([16, 10]); ctx.lineDashOffset = -(S.time || 0) * 40;
+    ctx.beginPath(); ctx.ellipse(base.x, base.y, 132, 66, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = `rgba(46, 230, 214, ${0.8 * pulse + 0.15})`;
-    ctx.lineWidth = 2; ctx.setLineDash([8, 12]); ctx.lineDashOffset = (S.time || 0) * 30;
-    ctx.beginPath(); ctx.ellipse(base.x, base.y, 116, 59, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 3; ctx.setLineDash([9, 12]); ctx.lineDashOffset = (S.time || 0) * 30;
+    ctx.beginPath(); ctx.ellipse(base.x, base.y, 162, 81, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]); ctx.restore();
   }
   const flip = (S.aimX || 0) < player.x;
   if (!drawSpriteSafe(ctx, 'player', p.x, p.y, PLAYER_SCALE, { anchor: 'center', shadow: true, flip })) {
     drawFallbackMarker(ctx, p.x, p.y, 20, '#7fe7ff');
   }
-  if (typeof player.hp === 'number') {
-    ctx.fillStyle = '#ff6b6b';
-    for (let i = 0; i < Math.max(0, Math.ceil(player.hp)); i++) ctx.fillRect(base.x - 14 + i * 9, base.y + 12, 7, 3);
-  }
+  if (typeof player.hp === 'number') { ctx.fillStyle = '#ff6b6b'; for (let i = 0; i < Math.max(0, Math.ceil(player.hp)); i++) ctx.fillRect(base.x - 14 + i * 9, base.y + 12, 7, 3); }
   ctx.save();
   ctx.strokeStyle = 'rgba(46,230,214,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
   ctx.beginPath(); ctx.ellipse(base.x, base.y, 79, 40, 0, 0, Math.PI * 2); ctx.stroke();
@@ -233,8 +234,7 @@ function drawPlayerWarden(ctx, S, view) {
 }
 function drawThinEnemyHpBar(ctx, x, y, radius, hp, maxHp) {
   if (typeof hp !== 'number' || typeof maxHp !== 'number' || maxHp <= 0) return;
-  const ratio = Math.max(0, hp / maxHp);
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 16, y - radius - 12, 32, 4);
+  const ratio = Math.max(0, hp / maxHp); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 16, y - radius - 12, 32, 4);
   ctx.fillStyle = ratio > 0.5 ? '#7ee081' : '#ffb020'; ctx.fillRect(x - 16, y - radius - 12, 32 * ratio, 4);
 }
 const ARENA_MIN_SUM = 640;
@@ -262,7 +262,10 @@ function drawEnemiesAndBoss(ctx, S, view) {
   }
   const boss = S.boss; if (!boss) return;
   const bc = clampToArena(boss.x, boss.y);
-  const p = projectIsoRaised(bc.x, bc.y, 48 * BOSS_SCALE, view);
+  let p = projectIsoRaised(bc.x, bc.y, 48 * BOSS_SCALE, view);
+  // v2.3: render-only safety clamp — the Overlord's sprite must stay fully
+  // inside the frame (world pos / hitbox untouched, only the drawn sprite).
+  p = { x: Math.max(150, Math.min(1050, p.x)), y: Math.max(150, Math.min(560, p.y)) };
   if (!drawSpriteSafe(ctx, 'boss', p.x, p.y, BOSS_SCALE, { anchor: 'center', shadow: true })) {
     drawFallbackMarker(ctx, p.x, p.y, 46, '#ff2e63');
   } else if (gears && gears.boss) {
@@ -298,8 +301,7 @@ function drawShotsParticlesFloaters(ctx, S, view) {
       ctx.globalAlpha = 1;
     }
   }
-  // D13 mitigation (v2.2): every floater gets a dark outline, so spawn/phase
-  // text stays readable even where it crosses the boss HP bar or the banner.
+  // D13 mitigation: every floater gets a dark outline (readable over bars).
   ctx.textAlign = 'center'; ctx.font = 'bold 15px monospace';
   for (const floater of S.floaters || []) {
     const age = floater.t || 0, p = projectIsoRaised(floater.x, floater.y, 34 + age * 26, view);
@@ -315,12 +317,10 @@ function drawHazardGroundTint(ctx, S, view) {
   ctx.save();
   if (hazard.kind === 'storm') {
     if (hazard.telegraphT > 0) {
-      const tc = clampToArena(hazard.strikeX, hazard.strikeY);
-      const tp = projectIso(tc.x, tc.y, view);
+      const tc = clampToArena(hazard.strikeX, hazard.strikeY), tp = projectIso(tc.x, tc.y, view);
       ctx.strokeStyle = 'rgba(191,227,255,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
       ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 58, 29, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(191,227,255,0.10)';
-      ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 58, 29, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(191,227,255,0.10)'; ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 58, 29, 0, 0, Math.PI * 2); ctx.fill();
     }
     ctx.fillStyle = `rgba(180,210,255,${Math.max(0, Math.sin((S.time || 0) * 9)) * 0.14})`;
     ctx.fillRect(0, 0, view.w, view.h);
