@@ -1,0 +1,247 @@
+// mission_driver.mjs — Batch 3: full live playthrough + the 4 NARRATIVE shots.
+// Plays the REAL game from attract to Wave 5 (boss) and on to Game Over:
+//  - active hunt bot through waves 1-4, orbit bot on the Wave 5 boss
+//    (dives onto swarm/dasher adds while the cover still needs a graze)
+//  - once the boss has been seen (and shots 01+03 taken), goes passive:
+//    no input, the siege finishes the run, game over arrives live
+//  - captures the 4 NARRATIVE screenshots from REAL play into repo/screenshots/:
+//      01-cover-combat.jpg  (COVER: Wave 5 boss + GRAZE ACTIVE — a GRAZE
+//                            floater visible, or multiplier >= x4, or a graze
+//                            kill landed during the boss fight)
+//      02-field-guide.jpg   (G overlay open mid-game, fixed UI)
+//      03-boss-wave.jpg     (boss fight, phase >= 2 — the late-wave moment)
+//      04-gameover-scores.jpg (game over + high scores, the loss)
+//  - WIN shot: the game is endless (no victory state in gameLoop.js); if a
+//    victory mode ever appears after the boss kill it is captured to the
+//    workdir as qa-win-shot.png — otherwise its absence is recorded.
+//  - 768x480 viewport check (separate page, own screenshot to workdir)
+//  - cover downscaled to 300px wide (PIL) for the judge-view readability check
+// No ?scene= staging anywhere. No submit/bundle/kit-check.
+// Usage: node22 tools/mission_driver.mjs [port]   (default 8945)
+// Writes qa-mission-report.json in the workdir.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { WORKDIR, SHOT_DIR, serve, launchBrowser, attachCollectors, state, clickStart, sleep, nearestEnemy, driveBot, releaseAllKeys, saveShot, detectRestart } from './probe_common.mjs';
+
+const PORT = parseInt(process.argv[2] || '8945', 10);
+const REPORT = path.join(WORKDIR, 'qa-mission-report.json');
+const BUDGET_MS = 900000; // 15 min
+const PY = '/home/hatch/workspace/tools/playwright-venv/bin/python';
+
+const R = { probe: 'mission', steps: [], consoleErrors: [], pageErrors: [], failedRequests: [], externalRequests: [], startedAt: new Date().toISOString(), timeline: [], shots: {}, checks768: null, cover300: null };
+const step = (name, ok, detail) => { R.steps.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} — ${detail}`); };
+const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}s ${msg}`; R.timeline.push(line); console.log('  ' + line); };
+
+(async () => {
+  const server = await serve(PORT);
+  const browser = await launchBrowser();
+  const held = new Set();
+  R._t0 = Date.now();
+  const C_ALL = { consoleErrors: [], pageErrors: [], failedRequests: [], externalRequests: [] };
+  const mergeC = (c) => { C_ALL.consoleErrors.push(...c.consoleErrors); C_ALL.pageErrors.push(...c.pageErrors); C_ALL.failedRequests.push(...c.failedRequests); C_ALL.externalRequests.push(...c.externalRequests); };
+  try {
+    // ---------- main playthrough page (1280x720) ----------
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const C = attachCollectors(page);
+    await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'load', timeout: 30000 });
+    await page.waitForFunction(() => !!window.__prism, null, { timeout: 10000 });
+    await sleep(1000);
+    await clickStart(page);
+    let s = await state(page);
+    step('mission starts', s.mode === 'playing', `wave=${s.wave} score=${s.score}`);
+    log(`run started wave=${s.wave}`);
+
+    let lastWave = 1, bossSeen = false, bossKilled = false, passive = false;
+    let shot01 = false, shot01Deluxe = false, shot02 = false, shot03 = false;
+    let lastDashAt = 0, spawnGrazeKills = 0, victoryChecked = false, prev = null;
+    R.victoryState = null; R.winShot = null;
+    while (Date.now() - R._t0 < BUDGET_MS) {
+      s = await state(page);
+      if (!s) break;
+      if (s.mode === 'gameover') {
+        // Boss not yet documented and credits remain: restart and try again
+        // (the mission is wave 5 -> game over, not "die in wave 3").
+        if (!bossSeen && s.credits > 0) {
+          log(`GAME OVER before boss (score=${s.score} wave=${s.wave}) — restarting on credit (${s.credits} left)`);
+          bossSeen = false; spawnGrazeKills = 0; lastWave = 1;
+          await page.keyboard.press('KeyR'); await sleep(800);
+          continue;
+        }
+        log(`GAME OVER score=${s.score} wave=${s.wave} lives=${s.lives} credits=${s.credits} highScores=${JSON.stringify(s.highScores)}`);
+        await sleep(900);
+        const sh = await saveShot(page, path.join(SHOT_DIR, '04-gameover-scores'));
+        R.shots['04-gameover-scores'] = sh;
+        log(`shot 04-gameover-scores: ${sh.file} ${sh.bytes} bytes`);
+        break;
+      }
+      if (s.mode !== 'playing') { await sleep(200); continue; }
+      // Stray restart (click landing in game-over mode): re-baseline the
+      // boss-fight state; already-taken shots stay taken.
+      if (detectRestart(prev, s)) {
+        log(`stray restart detected (score ${prev.score} -> 0) — re-baselining`);
+        if (bossSeen) { bossSeen = false; spawnGrazeKills = 0; }
+        lastWave = 1; prev = null;
+      }
+      prev = s;
+      if (s.wave !== lastWave) { log(`wave ${lastWave} -> ${s.wave} score=${s.score} lives=${s.lives} wardenHp=${Math.round(s.wardenHp)}`); lastWave = s.wave; }
+
+      // --- shot 02: field guide open mid-game (early, waves 1-4) ---
+      if (!shot02 && s.score >= 200 && s.enemies.length >= 3 && !s.boss) {
+        await page.keyboard.press('KeyG'); await sleep(700);
+        const g = await state(page);
+        const sh2 = await saveShot(page, path.join(SHOT_DIR, '02-field-guide'));
+        R.shots['02-field-guide'] = sh2;
+        shot02 = true;
+        log(`shot 02-field-guide: ${sh2.file} ${sh2.bytes} bytes (guideOpen=${g.guideOpen} wave=${s.wave})`);
+        await page.keyboard.press('KeyG'); await sleep(300);
+      }
+
+      // --- boss: cover (01, graze active) + late moment (03, phase >= 2) ---
+      // Cover quality ladder: (1) any graze-active moment, (2) UPGRADE to an
+      // Overdrive moment (gold aura + pulsing badge + OVERDRIVE text) or a
+      // gold charge bar (charge >= 75) + big badge, if one arrives later in
+      // the same fight — the file is re-taken, still one real-play frame.
+      if (s.boss) {
+        if (!bossSeen) { bossSeen = true; spawnGrazeKills = s.grazeKills; log(`BOSS SPAWN wave=${s.wave} hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} grazeKillsAtSpawn=${spawnGrazeKills}`); }
+        const grazeActive = s.floaters.some((f) => f.includes('GRAZE')) || s.multiplier >= 4 || s.grazeKills > spawnGrazeKills;
+        const coverDeluxe = s.overdriveT > 0 || (s.grazeCharge >= 75 && s.multiplier >= 4);
+        if (!shot01 && grazeActive) {
+          const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
+          R.shots['01-cover-combat'] = sh;
+          shot01 = true; shot01Deluxe = coverDeluxe;
+          log(`shot 01-cover-combat: ${sh.file} ${sh.bytes} bytes (COVER boss+graze: boss hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} mult=x${s.multiplier} charge=${s.grazeCharge} overdriveT=${s.overdriveT} grazeKills=${s.grazeKills} floaters=${JSON.stringify(s.floaters.slice(0, 3))})`);
+        } else if (shot01 && !shot01Deluxe && coverDeluxe && s.boss) {
+          const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
+          R.shots['01-cover-combat'] = sh;
+          shot01Deluxe = true;
+          log(`shot 01-cover-combat RE-TAKEN (deluxe): ${sh.file} ${sh.bytes} bytes (overdriveT=${s.overdriveT} charge=${s.grazeCharge} mult=x${s.multiplier} phase=${s.boss.phase})`);
+        }
+        if (!shot03 && s.boss.phase >= 2) {
+          const sh = await saveShot(page, path.join(SHOT_DIR, '03-boss-wave'));
+          R.shots['03-boss-wave'] = sh;
+          shot03 = true;
+          log(`shot 03-boss-wave: ${sh.file} ${sh.bytes} bytes (boss hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} enemies=${s.enemies.length})`);
+        }
+        if (shot01 && shot03 && !passive) {
+          passive = true;
+          await releaseAllKeys(page, held);
+          log('boss + cover documented — going passive (no input) to reach game over');
+        }
+      }
+      if (!s.boss && bossSeen && !bossKilled && s.wave >= 6) {
+        bossKilled = true;
+        log(`boss killed, wave now ${s.wave}`);
+        // WIN shot: only if the game has a victory state (it is endless per
+        // gameLoop.js — no victory mode exists; record the fact either way).
+        if (!victoryChecked) {
+          victoryChecked = true;
+          R.victoryState = s.mode;
+          if (s.mode === 'victory') {
+            const wsh = await saveShot(page, path.join(WORKDIR, 'qa-win-shot'));
+            R.winShot = wsh;
+            log(`WIN state exists! qa-win-shot: ${wsh.file} ${wsh.bytes} bytes`);
+          } else {
+            log(`no victory state (mode=${s.mode} after boss kill — endless waves, no WIN shot possible)`);
+          }
+        }
+        // Boss gone with a shot still missing: no more boss to shoot — stop
+        // hunting it and go passive toward game over instead.
+        if ((!shot01 || !shot03) && !passive) {
+          passive = true;
+          await releaseAllKeys(page, held);
+          log(`boss dead with shot01=${shot01} shot03=${shot03} — going passive (cover/boss shot MISSED this run)`);
+        }
+      }
+      if (passive) { await sleep(1000); continue; } // no input: let the siege kill us
+
+      // --- active play ---
+      if (s.boss) {
+        // While the cover still needs its graze moment (or its deluxe
+        // Overdrive upgrade), dive onto a nearby swarm/dasher add for a
+        // point-blank (graze-ring) kill; otherwise orbit the boss.
+        const add = !shot01Deluxe ? (nearestEnemy(s, ['swarm', 'dasher'])) : null;
+        if (add && add.dist < 220) {
+          await driveBot(page, held, { tx: add.x, ty: add.y, ax: add.x, ay: add.y, fire: add.dist < 150 });
+        } else {
+          const t = Date.now() / 1000;
+          const tx = Math.max(120, Math.min(1160, s.boss.x + Math.cos(t * 0.55) * 260));
+          const ty = Math.max(180, Math.min(630, s.boss.y + Math.sin(t * 0.55) * 200));
+          const bossDist = Math.hypot(s.boss.x - s.px, s.boss.y - s.py);
+          if (bossDist < 130 && s.dashCd <= 0 && Date.now() - lastDashAt > 1300) {
+            await page.keyboard.press('Space'); lastDashAt = Date.now();
+          }
+          await driveBot(page, held, { tx, ty, ax: s.boss.x, ay: s.boss.y, fire: true });
+        }
+      } else {
+        const tgt = nearestEnemy(s);
+        if (tgt) {
+          const keep = tgt.dist < 130 ? { x: s.px + (s.px - tgt.x), y: s.py + (s.py - tgt.y) } : { x: tgt.x, y: tgt.y };
+          await driveBot(page, held, { tx: Math.max(120, Math.min(1160, keep.x)), ty: Math.max(180, Math.min(630, keep.y)), ax: tgt.x, ay: tgt.y, fire: tgt.dist > 60 });
+        } else {
+          await driveBot(page, held, { tx: 640, ty: 405, ax: 640, ay: 300, fire: false });
+        }
+      }
+      await sleep(110);
+    }
+    await releaseAllKeys(page, held);
+    const end = await state(page);
+    R.endState = end ? { mode: end.mode, wave: end.wave, score: end.score, lives: end.lives, credits: end.credits, highScores: end.highScores } : null;
+    R.bossSeen = bossSeen; R.bossKilled = bossKilled;
+    R.shotsTaken = { cover: shot01, guide: shot02, boss: shot03, gameover: !!R.shots['04-gameover-scores'] };
+    mergeC(C);
+    await page.close();
+
+    step('reached wave 5 boss', bossSeen, bossSeen ? 'boss spawn observed' : `max wave reached=${lastWave}`);
+    step('cover shot 01 = Wave 5 boss + GRAZE ACTIVE', shot01, shot01 ? `${JSON.stringify(R.shots['01-cover-combat'])} deluxe(overdrive/gold-charge)=${shot01Deluxe}` : 'no graze-active moment captured during boss fight');
+    step('boss late moment documented (shot 03, phase >= 2)', shot03, shot03 ? JSON.stringify(R.shots['03-boss-wave']) : 'no phase>=2 shot');
+    step('victory state check after boss kill', true, R.victoryState ? `mode after boss kill=${R.victoryState} (no victory state = endless game; WIN shot ${R.winShot ? 'captured' : 'not applicable'})` : 'boss kill not observed in this run — victory state unverified here');
+    step('live game over reached', end?.mode === 'gameover', end ? `score=${end.score} wave=${end.wave} highScores=${JSON.stringify(end.highScores)}` : 'no end state');
+    step('game-over screenshot taken', !!R.shots['04-gameover-scores'], R.shots['04-gameover-scores'] ? `${R.shots['04-gameover-scores'].file} ${R.shots['04-gameover-scores'].bytes} bytes` : 'missing');
+    step('all 4 screenshots exist and <=256KiB', ['01-cover-combat', '02-field-guide', '03-boss-wave', '04-gameover-scores'].every((k) => R.shots[k] && R.shots[k].within256KiB), JSON.stringify(R.shots));
+    step('final score saved to high scores', (end?.highScores || []).includes(end?.score), `highScores=${JSON.stringify(end?.highScores)} score=${end?.score}`);
+
+    // ---------- 768x480 viewport check (separate page) ----------
+    const page2 = await browser.newPage({ viewport: { width: 768, height: 480 } });
+    const C2 = attachCollectors(page2);
+    await page2.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'load', timeout: 30000 });
+    await page2.waitForFunction(() => !!window.__prism, null, { timeout: 10000 });
+    await sleep(800);
+    // Canvas is 768x432 centred vertically (offset y=24); click inside it.
+    await page2.mouse.click(384, 240);
+    await sleep(600);
+    const s768a = await page2.evaluate(() => { const S = window.__prism; return S ? { mode: S.mode, wave: S.wave } : null; });
+    // A few seconds of movement to prove it plays at this size.
+    await page2.keyboard.down('KeyD'); await sleep(700); await page2.keyboard.up('KeyD');
+    await page2.mouse.move(384, 150); await page2.mouse.down(); await sleep(900); await page2.mouse.up();
+    const s768b = await page2.evaluate(() => { const S = window.__prism; return S ? { mode: S.mode, wave: S.wave, score: S.score, px: Math.round(S.player.x) } : null; });
+    await page2.screenshot({ path: path.join(WORKDIR, 'qa-768x480.png') });
+    const size768 = fs.statSync(path.join(WORKDIR, 'qa-768x480.png')).size;
+    R.checks768 = { started: s768a, afterPlay: s768b, shotBytes: size768, consoleErrors: C2.consoleErrors, pageErrors: C2.pageErrors, failedRequests: C2.failedRequests, externalRequests: C2.externalRequests };
+    mergeC(C2);
+    await page2.close();
+    step('768x480 viewport plays (starts, moves, shoots)', s768a?.mode === 'playing' && s768b?.mode === 'playing', `start=${JSON.stringify(s768a)} after=${JSON.stringify(s768b)} shot=${size768} bytes errors=${C2.consoleErrors.length + C2.pageErrors.length}`);
+
+    // ---------- cover at 300px (judge contact-sheet scale) ----------
+    const coverFile = R.shots['01-cover-combat'] ? path.join(SHOT_DIR, R.shots['01-cover-combat'].file) : null;
+    if (coverFile && fs.existsSync(coverFile)) {
+      const out300 = path.join(WORKDIR, 'qa-cover-300px.png');
+      execFileSync(PY, ['-c',
+        'import sys; from PIL import Image; im = Image.open(sys.argv[1]); w, h = im.size; im2 = im.resize((300, round(h * 300 / w))); im2.save(sys.argv[2])',
+        coverFile, out300], { stdio: 'pipe' });
+      const st = fs.statSync(out300);
+      R.cover300 = { file: path.basename(out300), bytes: st.size, source: path.basename(coverFile) };
+      step('cover downscaled to 300px for readability check', true, `${R.cover300.file} ${st.size} bytes from ${R.cover300.source}`);
+    } else {
+      step('cover downscaled to 300px for readability check', false, 'no cover file to downscale');
+    }
+    Object.assign(R, C_ALL);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  fs.writeFileSync(REPORT, JSON.stringify(R, null, 2));
+  const passed = R.steps.filter((x) => x.ok).length;
+  console.log(`MISSION SUMMARY ${passed}/${R.steps.length} steps passed; consoleErrors=${R.consoleErrors.length} pageErrors=${R.pageErrors.length} failedReq=${R.failedRequests.length} externalReq=${R.externalRequests.length}`);
+  console.log('REPORT:', REPORT);
+})();
