@@ -51,7 +51,7 @@ function wrapGuideText(ctx, text, maxWidth) {
 
 const GUIDE_RULES = [
   'GRAZE RING — kills close to YOU (the player) score double.',
-  'Ring multiplier climbs x2 -> x4 -> x6 -> x8 while you graze.',
+  'Ring multiplier climbs +1 every 4 chain: x2 @4, x3 @8, x4 @12, x5 @16, x6 @20, x7 @24, x8 @28.',
   'Take a hit and the ring resets to x1. Risk is the reward.',
   'PARRY (SHIFT / RIGHT-CLICK) reflects shots — SPITTER\'s weakness.',
   'DASH (SPACE) grants brief invulnerability — shatters IRONCLAD, sweeps the SWARM.',
@@ -126,7 +126,7 @@ function drawGuidePanel(ctx, S, w, h) {
   const panelW = Math.min(880, w - 80);
   const panelH = Math.min(660, h - 60);
   const x = (w - panelW) / 2;
-  const y = (h - panelH) / 2;
+  const y = Math.max(10, (h - panelH) / 2 - 20); // D6: panel bottom y670 at 720p, so the Warden HP bar (y686) stays visible below the parchment.
   // Parchment card with a blueprint-blue inner frame.
   ctx.fillStyle = 'rgba(4, 5, 10, 0.72)';
   ctx.fillRect(0, 0, w, h);

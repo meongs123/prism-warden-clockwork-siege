@@ -65,7 +65,7 @@ function drawGrazeChargeBar(ctx, S, w) {
 /** Chain meter: fills toward the next multiplier step (12 chain = +1x). */
 function drawChainMeter(ctx, S, w) {
   const chain = S.chain || 0;
-  const chainFill = Math.min(1, chain / 12);
+  const chainFill = Math.min(1, chain / 28); // D3: cap at chain 28 = x8 (1 + floor(chain/4)), not 12 = x4.
   ctx.fillStyle = 'rgba(255,255,255,0.15)';
   ctx.fillRect(w / 2 - 90, 97, 180, 4);
   ctx.fillStyle = '#2ee6d6';

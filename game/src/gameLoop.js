@@ -172,7 +172,7 @@ function applyPlayerHit() {
   if (S.player.hp <= 0) loseLife('player');
 }
 function updateShots(dt) {
-  for (let i = S.shots.length - 1; i >= 0; i--) {
+  for (let i = S.shots.length - 1; i >= 0 && i < S.shots.length; i--) { // D10: re-read length — loseLife() may reassign S.shots to a shorter array mid-loop; exit instead of reading undefined.
     const s = S.shots[i];
     s.x += s.vx * dt; s.y += s.vy * dt;
     let dead = s.x < 40 || s.x > 1240 || s.y < 100 || s.y > 700;
