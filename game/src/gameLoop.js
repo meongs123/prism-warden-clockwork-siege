@@ -89,7 +89,7 @@ function loseLife(cause) {
   S.shots = S.shots.filter((s) => s.from === 'player' || s.from === 'reflected');
   if (S.lives <= 0) { endGame(); return; }
   S.player.x = 640; S.player.y = 580; S.player.hp = 3; S.invulnT = 2;
-  if (cause === 'warden') { S.warden.hp = 60; addFloater(S, WARDEN_POS.x, WARDEN_POS.y + 120, 'WARDEN REBUILT', '#4cc9f0'); } // +120, not -60: the floater rises 26/s and fades at 1.1s, so from here its whole visible path (screen y~255..270) stays below the boss HP bar (y141..192) and the hazard banner plate (y227..253) — the HUD draws over floaters, so -60 put it behind the boss bar.
+  if (cause === 'warden') { S.warden.hp = 60; addFloater(S, WARDEN_POS.x, WARDEN_POS.y + 215, 'WARDEN REBUILT', '#4cc9f0'); } // +215, not -60: the floater rises 26/s and fades at 1.1s, so from here its whole visible path (screen y~261..304) stays below the boss HP bar (y141..192) and the hazard banner plate (y227..253) — the HUD draws over floaters, so -60 put it behind the boss bar and +120 still slid behind the banner plate (verified in screenshots: a faint ghost through the plate).
   else addFloater(S, S.player.x, S.player.y - 30, 'WARDEN DOWN — ' + S.lives + (S.lives === 1 ? ' LIFE' : ' LIVES') + ' LEFT', '#ff5d8f');
 }
 function tryDash() {
@@ -191,7 +191,12 @@ function updateShots(dt) {
       if (!dead && S.boss && Math.hypot(S.boss.x - s.x, S.boss.y - s.y) < S.boss.radius + 6) {
         if (damageBoss(S, SHOT_DAMAGE, isInsideGrazeRing(S, s.x, s.y)) === 'dead') {
           registerBossKill(S, { x: s.x, y: s.y });
-          addFloater(S, 640, 240, 'COLOSSUS DOWN — WAVE CLEAR', '#ff3b30');
+          // No second floater here: registerBossKill already floats
+          // '+5000 COLOSSUS DOWN' at the boss, and a 'COLOSSUS DOWN — WAVE
+          // CLEAR' line at (640,240) stacked on top of it (same red, same
+          // spot — verified in screenshots). The wave is not clear yet
+          // anyway (the 4 swarm adds remain); the real wave-clear message
+          // is the 'WAVE CLEAR +N' floater when the last raider falls.
           // Loop 1 victory, once per run: Wave 5 happens exactly once (waves
           // only count up) and siegeBroken resets on restart, so later boss
           // kills (Wave 10/15/...) pay only the 5000 x multiplier bounty.
