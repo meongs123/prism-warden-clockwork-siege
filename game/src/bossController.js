@@ -65,7 +65,7 @@ function summonSwarmPair(S, rng) {
     S.enemies.push({
       id: S.nextEnemyId++, kind: 'swarm',
       x: bossClamp(S.boss.x + side * 90), y: S.boss.y + 40,
-      hp: 12, maxHp: 12, speed: 82, radius: 11, color: '#ffd23f',
+      hp: 12, maxHp: 12, speed: 82, radius: 11, color: '#ffb020',
       face: 0, fireT: 0, windupT: 0, state: 'walk', armorBroken: false, aimT: 0,
     });
   }
@@ -84,7 +84,7 @@ export function updateBoss(S, dt, rng) {
     boss.phase = nextPhase;
     S.shake = Math.max(S.shake, 8);
     S.floaters.push({ x: 278, y: 708, text: `PHASE ${nextPhase}`, t: 0, color: '#ff3b30' });
-    // World (278,708) projects to screen ~(330,148) at 1280x720 — beside the
+    // World (278,708) projects to screen ~(330,206) at 1280x720 — beside the
     // boss HP bar, never on the boss sprite (the old boss.x/boss.y-80 anchor
     // rendered the label directly over the Colossus).
     if (boss.phase === 3) radialBurst(S, boss, 16, 200);

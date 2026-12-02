@@ -6,11 +6,15 @@
 // paints the same state when a B module is not loaded. Screenshot scenes come
 // from sceneStaging.js (?scene=cover|guide|boss|gameover, fixed seed 20261202).
 import { ARENA, WARDEN_POS, createEnemy, damageEnemy, hazardForWave, removeEnemyById, spawnWaveEnemies, updateEnemies, updateHazard } from './enemyRegistry.js';
+import { COUNTER_TABLE, ENEMY_KINDS } from './counterMatrix.js';
 import { damageBoss, isBossWave, spawnBoss, updateBoss } from './bossController.js';
 import { addFloater, isInsideGrazeRing, registerBossKill, registerPlayerHit, spawnKillBurst, tickComboTimer, tickScoreFx } from './comboMultiplier.js';
 import { VIEW, drawFallbackArena, drawFallbackGameover, drawFallbackGuide, drawFallbackHud } from './fallbackRenderer.js';
 import { stageScene } from './sceneStaging.js';
 const STEP = 1 / 60;
+/** Single counter source for the classic-script HUD/Guide (F1). */
+window.COUNTER_TABLE = COUNTER_TABLE;
+window.ENEMY_KINDS = ENEMY_KINDS;
 const PLAYER_SPEED = 300, DASH_SPEED = 920, DASH_TIME = 0.18, DASH_COOLDOWN = 1.1;
 const PARRY_TIME = 0.28, PARRY_COOLDOWN = 1.5, FIRE_INTERVAL = 0.12, SHOT_SPEED = 640, SHOT_DAMAGE = 20;
 const HIGH_SCORE_KEY = 'prism-warden-high-scores';
@@ -35,7 +39,7 @@ export function createInitialState() {
     mode: 'attract', wave: 1, score: 0, multiplier: 1, chain: 0, lives: 3, credits: 3,
     player: { x: 640, y: 560, hp: 3 }, warden: { hp: 100, maxHp: 100 },
     enemies: [], boss: null, hazard: null, shots: [], particles: [], floaters: [],
-    time: 0, shake: 0, hitstop: 0, chainT: 0, maxChain: 0, counterKills: 0, grazeKills: 0,
+    time: 0, shake: 0, flash: 0, hitstop: 0, chainT: 0, maxChain: 0, counterKills: {}, grazeKills: 0,
     waveKills: 0, waveTotal: 0, nextEnemyId: 1,
     dashT: 0, dashCd: 0, parryT: 0, parryCd: 0, invulnT: 0, fireCd: 0,
     dashDirX: 0, dashDirY: -1, aimX: 640, aimY: 300, mouseDown: false,
@@ -104,7 +108,7 @@ function dashShockwave() {
   for (const e of [...S.enemies]) {
     if (Math.hypot(e.x - S.player.x, e.y - S.player.y) > 130) continue;
     if (e.kind === 'ironclad') { e.armorBroken = true; damageEnemy(S, e, 10, 'dash'); }
-    else if (damageEnemy(S, e, e.kind === 'swarm' ? 60 : 10, e.kind === 'swarm' ? 'pulse' : 'dash') === 'dead') removeEnemyById(S, e.id, e.kind === 'swarm' ? 'pulse' : 'dash');
+    else if (damageEnemy(S, e, e.kind === 'swarm' ? 60 : 10, e.kind === 'swarm' ? 'pulse' : 'dash') === 'dead') { const g = isInsideGrazeRing(S, e.x, e.y); removeEnemyById(S, e.id, e.kind === 'swarm' ? 'pulse' : 'dash'); if (g) playSound('graze'); }
   }
   spawnKillBurst(S, S.player.x, S.player.y, '#4cc9f0', 10);
 }
@@ -148,7 +152,7 @@ function killMethodFor(enemy, shotAngle, distToPlayer) {
   if (S.dashT > 0 && enemy.kind === 'sniper') return 'rush';
   if (S.dashT > 0 && enemy.kind === 'ironclad') return 'dash';
   if (isInsideGrazeRing(S, enemy.x, enemy.y) && enemy.kind === 'dasher') return 'graze';
-  if (enemy.kind === 'shielder' && typeof shotAngle === 'number' && Math.cos(shotAngle - enemy.face) < 0) return 'flank';
+  if (enemy.kind === 'shielder' && typeof shotAngle === 'number' && Math.cos(shotAngle - enemy.face) > 0) return 'flank';
   if (enemy.kind === 'bomber' && distToPlayer > 260) return 'range';
   return 'shot';
 }
@@ -178,7 +182,9 @@ function updateShots(dt) {
         if (Math.hypot(e.x - s.x, e.y - s.y) < e.radius + 6) {
           const dmg = s.from === 'reflected' ? 40 : SHOT_DAMAGE;
           const method = s.from === 'reflected' ? 'parry' : killMethodFor(e, angle, Math.hypot(e.x - S.player.x, e.y - S.player.y));
-          if (damageEnemy(S, e, dmg, s.from === 'reflected' ? 'parry' : (S.dashT > 0 ? 'dash' : 'shot'), angle) === 'dead') { removeEnemyById(S, e.id, method); playSound(method === 'parry' ? 'parry' : 'hit'); }
+          const grazeKill = isInsideGrazeRing(S, e.x, e.y);
+          if (damageEnemy(S, e, dmg, s.from === 'reflected' ? 'parry' : (S.dashT > 0 ? 'dash' : 'shot'), angle) === 'dead') { removeEnemyById(S, e.id, method); S.flash = 0.6; playSound(grazeKill ? 'graze' : method === 'parry' ? 'parry' : 'hit'); }
+          else S.flash = Math.max(S.flash || 0, 0.35);
           dead = true; break;
         }
       }
@@ -192,7 +198,7 @@ function updateShots(dt) {
       }
     }
     if (!dead && s.from === 'enemy') {
-      if (S.parryT > 0 && Math.hypot(s.x - S.player.x, s.y - S.player.y) < 100) { s.vx = -s.vx * 1.4; s.vy = -s.vy * 1.4; s.from = 'reflected'; playSound('parry'); }
+      if (S.parryT > 0 && Math.hypot(s.x - S.player.x, s.y - S.player.y) < 100) { s.vx = -s.vx * 1.4; s.vy = -s.vy * 1.4; s.from = 'reflected'; S.flash = 0.9; playSound('parry'); }
       else if (Math.hypot(s.x - S.player.x, s.y - S.player.y) < 15) { applyPlayerHit(); dead = true; }
       else if (Math.hypot(s.x - WARDEN_POS.x, s.y - WARDEN_POS.y) < 48) { S.warden.hp = Math.max(0, S.warden.hp - 6); dead = true; }
     }
@@ -228,6 +234,7 @@ function updatePlaying(dt) {
   S.time += dt;
   if (S.hitstop > 0) { S.hitstop -= dt; return; }
   S.shake = Math.max(0, S.shake - 30 * dt);
+  S.flash = Math.max(0, (S.flash || 0) - dt * 2.5);
   S.dashCd = Math.max(0, S.dashCd - dt); S.parryCd = Math.max(0, S.parryCd - dt);
   S.invulnT = Math.max(0, S.invulnT - dt); S.fireCd = Math.max(0, S.fireCd - dt);
   tickComboTimer(S, dt); tickScoreFx(S, dt);

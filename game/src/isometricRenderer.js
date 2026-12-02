@@ -11,7 +11,7 @@ let cachedFloorTexture = null, cachedFloorKey = '';
 
 function projectIso(wx, wy, view) {
   return { x: view.w / 2 + (wx - CENTRE - (wy - CENTRE)) * ISO_X,
-           y: view.h * 0.16 + (wx - CENTRE + (wy - CENTRE)) * ISO_Y };
+           y: view.h * 0.24 + (wx - CENTRE + (wy - CENTRE)) * ISO_Y };
 }
 function projectIsoRaised(wx, wy, heightPx, view) {
   const p = projectIso(wx, wy, view); return { x: p.x, y: p.y - heightPx };
@@ -79,15 +79,13 @@ function drawTexturedArenaFloor(ctx, S, view) {
   ctx.save(); traceDiamondPath(ctx, corners); ctx.clip();
   ctx.fillStyle = ctx.createPattern(cachedFloorTexture, 'repeat');
   ctx.fillRect(0, 0, view.w, view.h);
-  // Brass inlay rings around the warden plinth + pulsing Graze Ring.
+  // Brass inlay rings around the warden plinth (the Graze Ring lives on the
+  // player instead — see drawPlayerWarden — so the two are never confused).
   ctx.strokeStyle = 'rgba(212,175,105,0.55)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 118, 42, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.strokeStyle = 'rgba(212,175,105,0.25)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 150, 54, 0, 0, Math.PI * 2); ctx.stroke();
-  const pulse = 1 + Math.sin((S.time || 0) * 2.2) * 0.03;
-  ctx.strokeStyle = 'rgba(120,230,255,0.5)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
-  ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 190 * pulse, 68 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.setLineDash([]); ctx.restore();
+  ctx.restore();
   // Raised plinth edge under the diamond.
   ctx.strokeStyle = '#14161d'; ctx.lineWidth = 10; traceDiamondPath(ctx, corners); ctx.stroke();
   ctx.strokeStyle = 'rgba(212,175,105,0.4)'; ctx.lineWidth = 2; traceDiamondPath(ctx, corners); ctx.stroke();
@@ -141,6 +139,12 @@ function drawPlayerWarden(ctx, S, view) {
     ctx.fillStyle = '#ff6b6b';
     for (let i = 0; i < Math.max(0, Math.ceil(player.hp)); i++) ctx.fillRect(base.x - 14 + i * 9, base.y + 12, 7, 3);
   }
+  // Graze Ring: kills inside this ring (110 world units around the PLAYER)
+  // score double. Dashed cyan ellipse, 110 units projected to iso.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(46,230,214,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+  ctx.beginPath(); ctx.ellipse(base.x, base.y, 79, 40, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]); ctx.restore();
 }
 
 function drawEnemySilhouette(ctx, kind, radius, time) {
@@ -216,7 +220,8 @@ function drawEnemiesAndBoss(ctx, S, view) {
     drawThinEnemyHpBar(ctx, p.x, p.y, radius, enemy.hp, enemy.maxHp);
   }
   const boss = S.boss; if (!boss) return;
-  const radius = 46, p = projectIsoRaised(boss.x, boss.y, 40, view), base = projectIso(boss.x, boss.y, view);
+  const bc = clampToArena(boss.x, boss.y);
+  const radius = 46, p = projectIsoRaised(bc.x, bc.y, 40, view), base = projectIso(bc.x, bc.y, view);
   drawDirectionalDropShadow(ctx, base.x, base.y, radius + 10, 16, 0.6);
   // Giant clockwork boss: dark brass body, glowing core, gold eyes.
   ctx.save(); ctx.translate(p.x, p.y);
@@ -257,6 +262,15 @@ function drawHazardGroundTint(ctx, S, view) {
   const centre = projectIso(CENTRE, CENTRE, view);
   ctx.save();
   if (hazard.kind === 'storm') {
+    if (hazard.telegraphT > 0) { // dashed strike circle while lightning winds up
+      const tc = clampToArena(hazard.strikeX, hazard.strikeY);
+      const tp = projectIso(tc.x, tc.y, view);
+      ctx.strokeStyle = 'rgba(191,227,255,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 58, 29, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(191,227,255,0.10)';
+      ctx.beginPath(); ctx.ellipse(tp.x, tp.y, 58, 29, 0, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.fillStyle = `rgba(180,210,255,${Math.max(0, Math.sin((S.time || 0) * 9)) * 0.14})`;
     ctx.fillRect(0, 0, view.w, view.h);
   } else if (hazard.kind === 'surge') {

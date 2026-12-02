@@ -47,7 +47,7 @@ function stageBossScene(S, rng, startGame) {
   spawnWaveEnemies(S, rng, 5);
   S.enemies = S.enemies.slice(0, 6);
   // PHASE 2 label beside the boss HP bar, NOT on the boss sprite: world
-  // (278,708) projects to screen ~(330,148) at 1280x720 — immediately left
+  // (278,708) projects to screen ~(330,206) at 1280x720 — immediately left
   // of the boss bar (x 380..900, y 140..156), clear of the Colossus sprite.
   addFloater(S, 278, 708, 'PHASE 2', '#ff3b30');
 }
@@ -55,7 +55,7 @@ function stageBossScene(S, rng, startGame) {
 /** Game over: final score, run stats and a filled high-score table. */
 function stageGameoverScene(S, rng) {
   S.mode = 'gameover';
-  S.wave = 5; S.score = 12840; S.maxChain = 23; S.counterKills = 9; S.grazeKills = 14;
+  S.wave = 5; S.score = 12840; S.maxChain = 23; S.counterKills = { ironclad: 2, spitter: 1, swarm: 2, dasher: 1, shielder: 1, sniper: 1, bomber: 1 }; S.grazeKills = 14;
   S.lives = 0; S.credits = 2; S.chain = 0; S.multiplier = 1;
   S.highScores = [18200, 15400, 12840, 9600, 7300];
   S.warden.hp = 0;

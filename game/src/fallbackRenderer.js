@@ -170,6 +170,12 @@ export function drawFallbackGuide(c, S) {
   c.fillText('Press G to close this guide. Click to start Wave 1.', 220, y + 24);
 }
 
+function totalCounterKills(counterKills) {
+  if (typeof counterKills === 'number') return counterKills;
+  if (!counterKills || typeof counterKills !== 'object') return 0;
+  return Object.values(counterKills).reduce((sum, v) => sum + (v || 0), 0);
+}
+
 export function drawFallbackGameover(c, S) {
   c.fillStyle = 'rgba(10,8,24,0.82)'; c.fillRect(0, 0, VIEW.width, VIEW.height);
   c.textAlign = 'center'; c.fillStyle = '#ff5d8f'; c.font = 'bold 64px monospace';
@@ -178,7 +184,7 @@ export function drawFallbackGameover(c, S) {
   c.fillText('FINAL SCORE ' + S.score, 640, 250);
   c.fillStyle = '#e8f6ff'; c.font = '22px monospace';
   c.fillText('WAVE REACHED ' + S.wave + '    MAX CHAIN ' + S.maxChain, 640, 296);
-  c.fillText('COUNTER KILLS ' + S.counterKills + '    GRAZE KILLS ' + S.grazeKills, 640, 328);
+  c.fillText('COUNTER KILLS ' + totalCounterKills(S.counterKills) + '    GRAZE KILLS ' + S.grazeKills, 640, 328);
   c.fillStyle = '#4cc9f0'; c.font = 'bold 22px monospace';
   c.fillText('— HIGH SCORES —', 640, 380);
   c.fillStyle = '#e8f6ff'; c.font = '20px monospace';

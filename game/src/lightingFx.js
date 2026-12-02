@@ -16,7 +16,7 @@ const LIGHT_ISO_Y = 0.36;
 function projectLightCentre(ctx, S) {
   const view = { w: ctx.canvas.width, h: ctx.canvas.height };
   const cx = view.w / 2;
-  const top = view.h * 0.16;
+  const top = view.h * 0.24; // matches isometricRenderer projectIso
   const wx = S.warden && typeof S.warden.x === 'number' ? S.warden.x : ARENA_CENTRE;
   const wy = S.warden && typeof S.warden.y === 'number' ? S.warden.y : ARENA_CENTRE;
   return {

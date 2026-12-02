@@ -7,22 +7,37 @@
 // Draws only when S.showGuide === true OR S.mode === 'attract'.
 // Everything is canvas vector art — no images, no external assets.
 
-const GUIDE_ENEMIES = [
-  { name: 'IRONCLAD', color: '#8d99ae', shape: 'square', trait: 'Heavy armoured shell. Slow, hits hard.', counter: 'PARRY — a timed parry cracks its armour open.' },
-  { name: 'SPITTER', color: '#e26ee5', shape: 'triangle', trait: 'Spits arcing shots from range.', counter: 'DASH in close — it cannot spit point-blank.' },
-  { name: 'SWARM', color: '#ffb020', shape: 'cluster', trait: 'Fast pack of three. Weak alone, deadly together.', counter: 'GRAZE the ring — spread fire clears the pack.' },
-  { name: 'DASHER', color: '#2ee6d6', shape: 'dart', trait: 'Telegraphs, then lunges in a straight line.', counter: 'PARRY the lunge — mistime it and it passes through.' },
-  { name: 'SHIELDER', color: '#8b7bff', shape: 'hexagon', trait: 'Front shield blocks every shot.', counter: 'GRAZE behind it — the shield only faces forward.' },
-  { name: 'SNIPER', color: '#7ee081', shape: 'needle', trait: 'Long thin shots from the arena edge.', counter: 'DASH zig-zag — never run in a straight line.' },
-  { name: 'BOMBER', color: '#ff3b30', shape: 'bomb', trait: 'Walks to the core and detonates.', counter: 'SHOOT at range — never let it reach the crystal.' },
+// Fallback rows, identical to counterMatrix.js — used only when the game
+// module has not published window.COUNTER_TABLE yet.
+const GUIDE_ENEMIES_FALLBACK = [
+  { kind: 'ironclad', name: 'IRONCLAD', color: '#8d99ae', shape: 'square', trait: 'Heavy armoured shell. Slow, hits hard.', counter: 'DASH — dash through it to shatter its armour.' },
+  { kind: 'spitter', name: 'SPITTER', color: '#e26ee5', shape: 'triangle', trait: 'Spits arcing shots from range.', counter: 'PARRY — reflect its spit back at it.' },
+  { kind: 'swarm', name: 'SWARM', color: '#ffb020', shape: 'cluster', trait: 'Fast pack of three. Weak alone, deadly together.', counter: 'PULSE — one shockwave sweeps the pack.' },
+  { kind: 'dasher', name: 'DASHER', color: '#2ee6d6', shape: 'dart', trait: 'Telegraphs, then lunges in a straight line.', counter: 'GRAZE — kill it inside the Graze Ring.' },
+  { kind: 'shielder', name: 'SHIELDER', color: '#8b7bff', shape: 'hexagon', trait: 'Front shield blocks every shot.', counter: 'FLANK — circle round and shoot its back.' },
+  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', shape: 'needle', trait: 'Long thin shots from the arena edge.', counter: 'RUSH — dash in before it locks on.' },
+  { kind: 'bomber', name: 'BOMBER', color: '#ff3b30', shape: 'bomb', trait: 'Walks to the core and detonates.', counter: 'RANGE — pop it from far away.' },
 ];
+const GUIDE_SHAPES = { hex: 'hexagon', diamond: 'triangle', tri: 'cluster', arrow: 'dart', shield: 'hexagon', cross: 'needle', circle: 'bomb' };
+/** Guide rows from the single source (window.COUNTER_TABLE); fallback above. */
+function guideRows() {
+  const table = window.COUNTER_TABLE;
+  if (!table) return GUIDE_ENEMIES_FALLBACK;
+  const kinds = window.ENEMY_KINDS || GUIDE_ENEMIES_FALLBACK.map((e) => e.kind);
+  const traits = Object.fromEntries(GUIDE_ENEMIES_FALLBACK.map((e) => [e.kind, e.trait]));
+  return kinds.filter((k) => table[k]).map((k) => ({
+    kind: k, name: table[k].name, color: table[k].color,
+    shape: GUIDE_SHAPES[table[k].shape] || 'square', trait: traits[k] || '',
+    counter: `${table[k].counter} — ${table[k].tip}`,
+  }));
+}
 
 const GUIDE_RULES = [
-  'GRAZE RING — fight close to the crystal to build the ring.',
+  'GRAZE RING — kills close to YOU (the player) score double.',
   'Ring multiplier climbs x2 -> x4 -> x6 -> x8 while you graze.',
   'Take a hit and the ring resets to x1. Risk is the reward.',
-  'PARRY (SPACE) reflects shots and cracks IRONCLAD + DASHER.',
-  'DASH (SHIFT) grants brief invulnerability — use it to cross fire.',
+  'PARRY (SHIFT / RIGHT-CLICK) reflects shots — SPITTER\'s weakness.',
+  'DASH (SPACE) grants brief invulnerability — shatters IRONCLAD, sweeps the SWARM.',
   'Every 5th wave: the CLOCKWORK OVERLORD. Break its core, not its shell.',
   'Protect the WARDEN CORE. If its HP hits zero, the siege ends.',
 ];
@@ -117,6 +132,7 @@ function drawGuidePanel(ctx, S, w, h) {
   ctx.textAlign = 'left';
   const rowStartY = y + 118;
   const rowH = 44;
+  const GUIDE_ENEMIES = guideRows();
   GUIDE_ENEMIES.forEach((enemy, i) => {
     const rowY = rowStartY + i * rowH;
     drawGuideMiniature(ctx, enemy.shape, enemy.color, x + 52, rowY);
@@ -155,7 +171,7 @@ function drawGuidePanel(ctx, S, w, h) {
   ctx.font = 'bold 13px monospace';
   const footer = S.mode === 'attract'
     ? 'PRESS ANY KEY TO START THE SIEGE'
-    : 'PRESS H TO CLOSE — BACK TO THE SIEGE';
+    : 'PRESS G TO CLOSE — BACK TO THE SIEGE';
   ctx.fillText(footer, w / 2, y + panelH - 18);
 }
 
@@ -166,4 +182,4 @@ function drawPrismGuide(ctx, S) {
   drawGuidePanel(ctx, state, ctx.canvas.width, ctx.canvas.height);
 }
 
-window.PrismGuide = { draw: drawPrismGuide, GUIDE_ENEMIES, GUIDE_RULES };
+window.PrismGuide = { draw: drawPrismGuide, GUIDE_ENEMIES: GUIDE_ENEMIES_FALLBACK, GUIDE_RULES };

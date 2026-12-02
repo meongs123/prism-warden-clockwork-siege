@@ -11,7 +11,7 @@ An original arcade game for [make.fun's best-arcade-game-20261201-2000 bounty](h
 You are the Prism Warden, the last guardian of a crystal tower. Clockwork raiders pour in from the arena edges to smash it. You have a prism blaster, a dash, and a parry — and one rule that makes the whole game: **kills scored close to you pay double**.
 
 - **Graze Ring (risk-reward):** kills inside the glowing ring around you score ×2 and grow your chain twice as fast. The chain feeds a multiplier from ×1 up to ×8. Three seconds without a kill and the chain collapses.
-- **7 raiders, 7 counters:** every enemy type has one specific weakness — Ironclad armour shatters to a Dash, Spitter globs bounce back off a Parry, the Swarm is swept by a dash shockwave, the Dasher must be killed inside the Graze Ring, the Shielder only dies from behind, the Sniper must be rushed before it locks on, and the Bomber must be popped from range so its blast hurts its friends. The in-game Field Guide (press G) lists them all.
+- **7 raiders, 7 counters:** every enemy type has one specific weakness — Ironclad armour shatters to a Dash, Spitter globs bounce back off a Parry, the Swarm is swept by a Pulse shockwave, the Dasher must be killed inside the Graze Ring, the Shielder only dies from behind, the Sniper must be rushed before it locks on, and the Bomber must be popped from range so its blast hurts its friends. The in-game Field Guide (press G) lists them all.
 - **Gearheart Colossus:** a giant three-phase boss storms in on every 5th wave, with radial bursts, aimed spreads, swarm summons and enraged charges — and a health bar across the top of the screen.
 - **Living arena:** every wave brings a rotating hazard — lightning storm, energy surge, or a spinning floor.
 - **Instant restart:** R or click restarts in under 0.1 seconds, no reload. Three lives, three credits (C inserts a coin).
@@ -28,7 +28,7 @@ You are the Prism Warden, the last guardian of a crystal tower. Clockwork raider
 | R / click on game over | Instant restart (costs 1 credit) |
 | C | Insert coin (+3 credits) |
 
-Score is shown at the top with the live multiplier, the wave number at top left, lives and credits at top right, and the enemy counter strip along the bottom. Game over shows the final score, wave reached, max chain, counter kills, graze kills and the top-5 high scores.
+Score and the live multiplier sit at the top centre, the wave number below them, lives top-left and credits top-right, and the enemy counter panel on the right. Game over shows the final score, wave reached, max chain, counter kills, graze kills and the top-5 high scores.
 
 ## Run it
 

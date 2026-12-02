@@ -1,7 +1,7 @@
 // comboMultiplier.js — PRISM WARDEN: CLOCKWORK SIEGE
 // Scoring, chains and the Graze Ring risk-reward system. A kill is worth its
 // base value times the current multiplier (x1–x8); killing an enemy close to the
-// Warden — inside the Graze Ring — doubles the points and grows the chain twice
+// player — inside the Graze Ring — doubles the points and grows the chain twice
 // as fast, and a kill with the enemy's specific counter adds a bonus on top.
 // The chain only lives while kills keep coming: 3 seconds without a kill and the
 // chain (and the multiplier) falls back to zero.
@@ -74,7 +74,10 @@ export function registerEnemyKill(S, enemy, methodUsed) {
   S.chainT = CHAIN_WINDOW_SECONDS;
   if (S.chain > S.maxChain) S.maxChain = S.chain;
   if (graze) S.grazeKills += 1;
-  if (counter) S.counterKills += 1;
+  if (counter) {
+    if (!S.counterKills || typeof S.counterKills !== 'object') S.counterKills = {};
+    S.counterKills[enemy.kind] = (S.counterKills[enemy.kind] || 0) + 1;
+  }
   recomputeMultiplier(S);
 
   const label = graze

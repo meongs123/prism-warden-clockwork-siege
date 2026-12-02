@@ -6,7 +6,7 @@
 // what a hit is worth.
 
 import { COUNTER_TABLE, ENEMY_KINDS } from './counterMatrix.js';
-import { registerEnemyKill } from './comboMultiplier.js';
+import { registerBossKill, registerEnemyKill } from './comboMultiplier.js';
 
 /** Arena floor the raiders walk on (matches gameLoop.js). */
 export const ARENA = { left: 90, top: 150, right: 1190, bottom: 660 };
@@ -192,7 +192,7 @@ export function damageEnemy(S, enemy, amount, method, fromAngle) {
   }
   if (enemy.kind === 'shielder' && typeof fromAngle === 'number') {
     const facing = Math.cos(fromAngle - enemy.face);
-    if (facing > 0) amount = Math.ceil(amount / 2); // shot hit the front shield
+    if (facing < 0) amount = Math.ceil(amount / 2); // shot hit the front shield
   }
   enemy.hp -= amount;
   if (enemy.hp <= 0) {
@@ -214,6 +214,7 @@ export function detonateBomber(S, bomber) {
   }
   if (S.boss && dist(S.boss.x, S.boss.y, bomber.x, bomber.y) < 140) {
     S.boss.hp -= 30;
+    if (S.boss.hp <= 0) { const boss = S.boss; S.boss = null; registerBossKill(S, boss); }
   }
   if (dist(S.player.x, S.player.y, bomber.x, bomber.y) < 90) {
     S.playerHitQueued = true;

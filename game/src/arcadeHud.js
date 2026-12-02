@@ -9,15 +9,33 @@
 // S.chain, S.lives (3), S.credits, S.wave, S.warden {hp,maxHp},
 // S.boss {hp,maxHp,phase}, S.counterKills, S.maxChain, S.highScores.
 
-const ENEMY_COUNTERS = [
-  { kind: 'ironclad', name: 'IRONCLAD', color: '#8d99ae', weakness: 'PARRY breaks armor' },
-  { kind: 'spitter', name: 'SPITTER', color: '#e26ee5', weakness: 'DASH in close, flank' },
-  { kind: 'swarm', name: 'SWARM', color: '#ffb020', weakness: 'GRAZE the ring, spread fire' },
-  { kind: 'dasher', name: 'DASHER', color: '#2ee6d6', weakness: 'PARRY its dash timing' },
-  { kind: 'shielder', name: 'SHIELDER', color: '#8b7bff', weakness: 'GRAZE behind the shield' },
-  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', weakness: 'DASH zig-zag, never straight' },
-  { kind: 'bomber', name: 'BOMBER', color: '#ff3b30', weakness: 'SHOOT at range, never let close' },
+// Fallback rows, identical to counterMatrix.js — used only when the game
+// module has not published window.COUNTER_TABLE yet (e.g. HUD drawn first).
+const ENEMY_COUNTERS_FALLBACK = [
+  { kind: 'ironclad', name: 'IRONCLAD', color: '#8d99ae', weakness: 'DASH — shatters armour' },
+  { kind: 'spitter', name: 'SPITTER', color: '#e26ee5', weakness: 'PARRY — reflects spit' },
+  { kind: 'swarm', name: 'SWARM', color: '#ffb020', weakness: 'PULSE — sweeps the pack' },
+  { kind: 'dasher', name: 'DASHER', color: '#2ee6d6', weakness: 'GRAZE — kill in the ring' },
+  { kind: 'shielder', name: 'SHIELDER', color: '#8b7bff', weakness: 'FLANK — shoot its back' },
+  { kind: 'sniper', name: 'SNIPER', color: '#7ee081', weakness: 'RUSH — break its lock-on' },
+  { kind: 'bomber', name: 'BOMBER', color: '#ff3b30', weakness: 'RANGE — pop it far away' },
 ];
+const COUNTER_PHRASES = {
+  ironclad: 'shatters armour', spitter: 'reflects spit', swarm: 'sweeps the pack',
+  dasher: 'kill in the ring', shielder: 'shoot its back', sniper: 'break its lock-on',
+  bomber: 'pop it far away',
+};
+/** Counter rows from the single source (window.COUNTER_TABLE, set by the
+ * game module from counterMatrix.js); fallback table when it is absent. */
+function counterRows() {
+  const table = window.COUNTER_TABLE;
+  if (!table) return ENEMY_COUNTERS_FALLBACK;
+  const kinds = window.ENEMY_KINDS || ENEMY_COUNTERS_FALLBACK.map((e) => e.kind);
+  return kinds.filter((k) => table[k]).map((k) => ({
+    kind: k, name: table[k].name, color: table[k].color,
+    weakness: `${table[k].counter} — ${COUNTER_PHRASES[k] || ''}`,
+  }));
+}
 
 function formatScoreNumber(score) {
   return String(Math.max(0, Math.floor(score || 0))).padStart(6, '0');
@@ -151,10 +169,11 @@ function drawBossHpBar(ctx, S, w) {
 function drawEnemyCountersPanel(ctx, S, w, h) {
   // Right-hand panel: every enemy kind + its counter. Always visible so
   // the system is provable in a single screenshot.
+  const rows = counterRows();
   const panelW = 218;
   // +18px foot room: the GRAZE RING reminder sits below the last weakness
   // line with a clean gap instead of colliding with it / the panel edge.
-  const panelH = 24 + ENEMY_COUNTERS.length * 30 + 12 + 18;
+  const panelH = 24 + rows.length * 30 + 12 + 18;
   const x = w - panelW - 14;
   const y = Math.min(180, h - panelH - 60);
   ctx.fillStyle = 'rgba(8, 10, 18, 0.78)';
@@ -167,7 +186,7 @@ function drawEnemyCountersPanel(ctx, S, w, h) {
   ctx.font = 'bold 13px monospace';
   ctx.fillText('ENEMY COUNTERS', x + 10, y + 19);
   const kills = S.counterKills || {};
-  ENEMY_COUNTERS.forEach((entry, i) => {
+  rows.forEach((entry, i) => {
     const rowY = y + 30 + i * 30;
     ctx.fillStyle = entry.color;
     ctx.beginPath();
@@ -197,7 +216,7 @@ function drawHazardBanner(ctx, S, w) {
   if (!hazard) return;
   const labels = {
     storm: 'STORM — LIGHTNING STRIKES THE ARENA',
-    surge: 'ENERGY SURGE — SHOTS DEAL DOUBLE',
+    surge: 'ENERGY SURGE — RAIDERS SHOVED BACK',
     spin: 'SPINNING FLOOR — HOLD YOUR GROUND',
   };
   ctx.textAlign = 'center';
@@ -219,12 +238,14 @@ function drawGameOverScreen(ctx, S, w, h) {
   const rows = [
     ['FINAL SCORE', formatScoreNumber(S.score)],
     ['WAVE REACHED', String(S.wave || 1)],
-    ['MAX CHAIN', `x${S.maxChain || S.chain || 0}`],
+    ['MAX CHAIN', String(S.maxChain || S.chain || 0)],
     ['COUNTER KILLS', String(totalCounterKills(S.counterKills))],
+    ['GRAZE KILLS', String(S.grazeKills || 0)],
+    ['CREDITS', String(S.credits ?? 0)],
   ];
   ctx.font = 'bold 20px monospace';
   rows.forEach(([label, value], i) => {
-    const rowY = 220 + i * 38;
+    const rowY = 205 + i * 32;
     ctx.fillStyle = '#b8c4d8';
     ctx.textAlign = 'right';
     ctx.fillText(label, w / 2 - 20, rowY);
@@ -284,7 +305,7 @@ function drawPrismHud(ctx, S) {
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(184, 196, 216, 0.8)';
   ctx.font = '11px monospace';
-  ctx.fillText('WASD MOVE · CLICK SHOOT · SPACE PARRY · SHIFT DASH · H GUIDE', 18, h - 18);
+  ctx.fillText('WASD MOVE · CLICK SHOOT · SPACE DASH · SHIFT PARRY · G GUIDE', 18, h - 18);
 }
 
-window.PrismHud = { draw: drawPrismHud, ENEMY_COUNTERS };
+window.PrismHud = { draw: drawPrismHud, ENEMY_COUNTERS: ENEMY_COUNTERS_FALLBACK };
