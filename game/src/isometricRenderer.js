@@ -28,8 +28,7 @@ function drawFallbackMarker(ctx, x, y, radius, color) {
   ctx.fillStyle = color || '#ffffff'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.stroke();
 }
-// Draw scale per kind (1 = 128px on screen). v2.2: boss 1.5, player 0.85 —
-// the hero and the Overlord must carry the cover, not hide in the glow.
+// Draw scale per kind (1 = 128px). v2.2: boss 1.5, player 0.85 — hero + Overlord must carry the cover.
 const ENEMY_SCALE = { ironclad: 0.6, spitter: 0.55, swarm: 0.5, dasher: 0.55, shielder: 0.6, sniper: 0.55, bomber: 0.55 };
 const PLAYER_SCALE = 0.85, BOSS_SCALE = 1.5, WARDEN_SCALE = 0.9;
 function projectIso(wx, wy, view) {
