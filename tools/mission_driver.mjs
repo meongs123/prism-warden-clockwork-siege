@@ -100,12 +100,13 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
       // --- boss: cover (01, graze active) + late moment (03, phase >= 2) ---
       // Cover quality ladder: (1) any graze-active moment, (2) UPGRADE to an
       // Overdrive moment (gold aura + pulsing badge + OVERDRIVE text) or a
-      // gold charge bar (charge >= 75) + big badge, if one arrives later in
+      // gold charge bar (charge >= 30, the gold-fill threshold in
+      // grazeHud.js) + big badge, if one arrives later in
       // the same fight — the file is re-taken, still one real-play frame.
       if (s.boss) {
         if (!bossSeen) { bossSeen = true; spawnGrazeKills = s.grazeKills; log(`BOSS SPAWN wave=${s.wave} hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} grazeKillsAtSpawn=${spawnGrazeKills}`); }
         const grazeActive = s.floaters.some((f) => f.includes('GRAZE')) || s.multiplier >= 4 || s.grazeKills > spawnGrazeKills;
-        const coverDeluxe = s.overdriveT > 0 || (s.grazeCharge >= 75 && s.multiplier >= 4);
+        const coverDeluxe = s.overdriveT > 0 || (s.grazeCharge >= 30 && s.multiplier >= 4);
         if (!shot01 && grazeActive) {
           const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
           R.shots['01-cover-combat'] = sh;

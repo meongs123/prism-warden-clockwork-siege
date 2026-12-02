@@ -89,7 +89,7 @@ const step = (name, ok, detail) => { R.steps.push({ name, ok, detail }); console
     step('graze kills register (S.grazeKills >= 3)', R.grazeKillsTotal >= TARGET_GRAZE, `total grazeKills=${R.grazeKillsTotal} (target ${TARGET_GRAZE}) in ${Math.round((Date.now() - t0) / 1000)}s, final wave=${end?.wave} score=${end?.score}`);
     step('GRAZE floater shown (double-points label)', sawGrazeFloater, `floaters seen: ${JSON.stringify(R.grazeFloatersSeen.slice(0, 5))}`);
     step('multiplier climbs past x1 (chain pays for risk)', sawMult2, `maxMultiplier=x${R.maxMultiplierSeen} maxChain=${R.maxChainSeen}`);
-    step('Graze Charge Bar fills from graze play (visual charge system)', R.maxGrazeChargeSeen > 0, `maxGrazeCharge=${R.maxGrazeChargeSeen} overdriveSeen=${R.overdriveSeen} (charge: near miss +8, graze kill +20; 100 = 6s Overdrive)`);
+    step('Graze Charge Bar fills from graze play (visual charge system)', R.maxGrazeChargeSeen > 0, `maxGrazeCharge=${R.maxGrazeChargeSeen} overdriveSeen=${R.overdriveSeen} (charge: near miss +8, graze kill +20; 40 = 6s Overdrive)`);
     Object.assign(R, C);
     await page.close();
   } finally {
