@@ -45,9 +45,10 @@ function drawWarmCrystalLight(ctx, S, centre) {
   ctx.fillStyle = grad;
   ctx.fillRect(centre.x - radius, centre.y - radius, radius * 2, radius * 2);
   ctx.restore();
-  // Hot core flare right on the crystal.
+  // Hot core flare right on the crystal (v2.2: softer — the bright floor
+  // already lifts the scene; a hard white flare washed the crystal out).
   const core = ctx.createRadialGradient(centre.x, centre.y, 2, centre.x, centre.y, 70 * flicker);
-  core.addColorStop(0, 'rgba(255, 240, 190, 0.55)');
+  core.addColorStop(0, 'rgba(255, 240, 190, 0.35)');
   core.addColorStop(1, 'rgba(255, 240, 190, 0)');
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
