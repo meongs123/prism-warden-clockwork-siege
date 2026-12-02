@@ -76,6 +76,62 @@ function drawChainMeter(ctx, S, w) {
   ctx.fillText(`CHAIN ${chain}`, w / 2 + 98, 101);
 }
 
+const THREAT_PHRASES = {
+  ironclad: 'shatters armour', spitter: 'reflects spit', swarm: 'sweeps the pack',
+  dasher: 'kill in the ring', shielder: 'shoot its back', sniper: 'break its lock-on',
+  bomber: 'pop it far away',
+};
+/** The first 2 distinct kinds of the pre-rolled next wave, or null when no
+ * pre-roll exists (attract mode, or before the first roll). Boss waves
+ * show the Colossus plus its 4 swarm escorts. */
+function nextWavePreview(S) {
+  if (S.nextBoss) {
+    return [
+      { name: 'GEARHEART COLOSSUS', color: '#ff3b30', counter: 'GRAZE + FOCUS — graze bursts, pour fire' },
+      { name: 'SWARM x4', color: '#ffb020', counter: 'PULSE — sweeps the pack' },
+    ];
+  }
+  const kinds = Array.isArray(S.nextWave) ? [...new Set(S.nextWave)] : [];
+  if (kinds.length === 0) return null;
+  const table = window.COUNTER_TABLE;
+  return kinds.slice(0, 2).map((k) => {
+    const row = table && table[k];
+    return row
+      ? { name: row.name, color: row.color, counter: `${row.counter} — ${THREAT_PHRASES[k] || ''}` }
+      : { name: String(k).toUpperCase(), color: '#ffffff', counter: '' };
+  });
+}
+
+/** Next-Wave Threat Strip (top-right, under CREDITS): icon + name + the
+ * counter action for the next wave's first 2 kinds. The data is the real
+ * pre-rolled next wave (see prerollNextWave) — never a guess. */
+function drawThreatStrip(ctx, S, w) {
+  const kinds = nextWavePreview(S);
+  if (!kinds) return;
+  const x = w - 248, y = 66, stripW = 234, rowH = 30;
+  const h = 26 + kinds.length * rowH;
+  ctx.fillStyle = 'rgba(8, 10, 18, 0.78)';
+  ctx.fillRect(x, y, stripW, h);
+  ctx.strokeStyle = 'rgba(212, 175, 105, 0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x, y, stripW, h);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffd27a';
+  ctx.font = 'bold 12px monospace';
+  ctx.fillText(`NEXT WAVE ${S.wave + 1}`, x + 10, y + 18);
+  kinds.forEach((entry, i) => {
+    const rowY = y + 26 + i * rowH;
+    ctx.fillStyle = entry.color;
+    ctx.beginPath(); ctx.arc(x + 18, rowY + 9, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px monospace';
+    ctx.fillText(entry.name, x + 30, rowY + 13);
+    ctx.fillStyle = '#8fa3c8';
+    ctx.font = '10px monospace';
+    ctx.fillText(entry.counter, x + 30, rowY + 25);
+  });
+}
+
 function drawPrismGraze(ctx, S) {
   const state = S || {};
   if (state.mode === 'gameover') return;
@@ -85,6 +141,7 @@ function drawPrismGraze(ctx, S) {
   drawBigMultiplierBadge(ctx, state, w);
   drawGrazeChargeBar(ctx, state, w);
   drawChainMeter(ctx, state, w);
+  drawThreatStrip(ctx, state, w);
 }
 
 window.PrismGraze = { draw: drawPrismGraze };

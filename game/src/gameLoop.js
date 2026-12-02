@@ -5,7 +5,7 @@
 // PrismGuide / PrismAudio); every call is guarded, and fallbackRenderer.js
 // paints the same state when a B module is not loaded. All screenshots come
 // from real gameplay — there is no staged scene path.
-import { ARENA, WARDEN_POS, createEnemy, damageEnemy, hazardForWave, removeEnemyById, spawnWaveEnemies, updateEnemies, updateHazard } from './enemyRegistry.js';
+import { ARENA, WARDEN_POS, createEnemy, damageEnemy, hazardForWave, prerollNextWave, removeEnemyById, spawnWaveEnemies, spawnWaveFromKinds, updateEnemies, updateHazard } from './enemyRegistry.js';
 import { COUNTER_TABLE, ENEMY_KINDS } from './counterMatrix.js';
 import { damageBoss, isBossWave, spawnBoss, updateBoss } from './bossController.js';
 import { addFloater, addGrazeCharge, isInsideGrazeRing, registerBossKill, registerPlayerHit, spawnKillBurst, tickComboTimer, tickScoreFx } from './comboMultiplier.js';
@@ -38,7 +38,7 @@ export function createInitialState() {
     player: { x: 640, y: 560, hp: 3 }, warden: { hp: 100, maxHp: 100 },
     enemies: [], boss: null, hazard: null, shots: [], particles: [], floaters: [],
     time: 0, shake: 0, flash: 0, hitstop: 0, chainT: 0, maxChain: 0, counterKills: {}, grazeKills: 0,
-    grazeCharge: 0, overdriveT: 0,
+    grazeCharge: 0, overdriveT: 0, nextWave: null, nextBoss: false,
     waveKills: 0, waveTotal: 0, nextEnemyId: 1,
     dashT: 0, dashCd: 0, parryT: 0, parryCd: 0, invulnT: 0, fireCd: 0,
     dashDirX: 0, dashDirY: -1, aimX: 640, aimY: 300, mouseDown: false,
@@ -80,6 +80,7 @@ function startGame() {
   Object.assign(S, createInitialState());
   S.highScores = keepScores; S.mode = 'playing'; S.hazard = hazardForWave(1);
   spawnWaveEnemies(S, rng, 1);
+  prerollNextWave(S, rng, 1); // the Threat Strip shows Wave 2 from the start
   playSound('waveStart');
 }
 function endGame() { S.mode = 'gameover'; saveHighScore(S.score); playSound('gameOver'); }
@@ -226,10 +227,14 @@ function startNextWave() {
     addFloater(S, 640, 300, 'WAVE ' + S.wave + ' — GEARHEART COLOSSUS', '#ff3b30');
     playSound('bossSpawn');
   } else {
-    spawnWaveEnemies(S, rng, S.wave);
+    // Spawn the pre-rolled wave (the Threat Strip already showed it);
+    // fall back to a fresh composition if no pre-roll exists.
+    if (Array.isArray(S.nextWave) && S.nextWave.length > 0) spawnWaveFromKinds(S, S.nextWave, S.wave, rng);
+    else spawnWaveEnemies(S, rng, S.wave);
     addFloater(S, 640, 300, 'WAVE ' + S.wave, '#ffe66d');
     playSound('waveStart');
   }
+  prerollNextWave(S, rng, S.wave); // roll the one after, for the strip
 }
 // ---- per-frame update ----
 function updatePlaying(dt) {

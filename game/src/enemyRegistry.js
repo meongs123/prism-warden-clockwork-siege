@@ -64,9 +64,11 @@ export function createEnemy(id, kind, x, y, wave) {
   };
 }
 
-/** Spawn a wave's raiders around the arena edges and record the wave total. */
-export function spawnWaveEnemies(S, rng, wave) {
-  const kinds = waveComposition(wave, rng);
+/** Spawn a wave from an already-rolled kind list (the pre-rolled next
+ * wave, or a fresh composition). Edge placement is shared with the
+ * composition path below, so a pre-rolled wave spawns exactly like a
+ * fresh one. */
+export function spawnWaveFromKinds(S, kinds, wave, rng) {
   S.enemies = kinds.map((kind, i) => {
     const edge = Math.floor(rng() * 4);
     let x = ARENA.left;
@@ -80,6 +82,20 @@ export function spawnWaveEnemies(S, rng, wave) {
   S.nextEnemyId += kinds.length;
   S.waveTotal = S.enemies.length;
   S.waveKills = 0;
+}
+
+/** Spawn a wave's raiders around the arena edges and record the wave total. */
+export function spawnWaveEnemies(S, rng, wave) {
+  spawnWaveFromKinds(S, waveComposition(wave, rng), wave, rng);
+}
+
+/** Pre-roll the NEXT wave's kind list into S.nextWave (real data, same RNG
+ * stream — just consumed at this wave's start instead of the next wave's
+ * start, so the HUD Threat Strip can show what is actually coming).
+ * Boss waves pre-roll 4 swarm + the boss flag. */
+export function prerollNextWave(S, rng, wave) {
+  if ((wave + 1) % 5 === 0) { S.nextWave = ['swarm', 'swarm', 'swarm', 'swarm']; S.nextBoss = true; }
+  else { S.nextWave = waveComposition(wave + 1, rng); S.nextBoss = false; }
 }
 
 /** The hazard a wave brings: storm, surge and spin rotate with the wave number. */
