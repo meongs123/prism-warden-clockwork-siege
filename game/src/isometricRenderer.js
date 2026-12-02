@@ -1,23 +1,22 @@
-// isometricRenderer.js — PRISM WARDEN: CLOCKWORK SIEGE
+// isometricRenderer.js — PRISM WARDEN: CLOCKWORK SIEGE (v2.2 visual overhaul)
 // Renders the 2.5D angled-isometric arena diorama. Every figure is a baked
 // HD sprite (spriteDefs.js + spriteBaker.js, classic scripts loaded before
-// this file): the renderer draws each with one drawImage per frame — no
-// per-frame part drawing, no plain geometric figures anywhere. Clockwork
-// enemies carry a spinning gear on top (drawEnemyGear, same game time for
-// every gear so the whole arena stays in sync). The Warden Core and the
+// this file): one drawImage per frame — no per-frame part drawing, no plain
+// geometric figures anywhere. Clockwork enemies carry a spinning gear on top
+// (drawEnemyGear, same game time for every gear). The Warden Core and the
 // dry trees are baked sprites too; shots and kill bursts are baked
-// particles ('spark' / 'ember'). The arena floor stays procedural (an
-// offscreen texture + vector inlay, not a figure).
+// particles ('spark' / 'ember'). The arena floor is procedural (an offscreen
+// texture + vector inlay, not a figure). The fortress backdrop is vector
+// stonework drawn in screen space behind the diamond — the black void is gone.
 // WORLD COORDS (contract with gameLoop): arena is 800x800 logical units,
-// origin top-left, warden crystal at (400,400). Entities share this space:
-// player.x/y, enemies[].x/y, shots[].x/y, particles[].x/y.
+// origin top-left, warden crystal at (400,400). Entities share this space.
 // API: window.PrismRender = { draw(ctx, S, view) }, view = { w, h }.
-// Iso ~40 deg: sx = cx + (wx-wy)*0.72, sy = top + (wx+wy)*0.36 (centred).
-const ARENA = 800, CENTRE = 400, ISO_X = 0.72, ISO_Y = 0.36;
+// Iso ~40 deg, FAT diamond (v2.2: ISO_Y 0.42, top 0.28 — the arena fills the
+// frame instead of a thin strip): sx = cx + (wx-wy)*0.72,
+// sy = top + (wx+wy)*0.42 (centred). Projection is render-only: world coords,
+// hitboxes, spawn logic and the bot's exact aim scheme never see it.
+const ARENA = 800, CENTRE = 400, ISO_X = 0.72, ISO_Y = 0.42;
 let cachedFloorTexture = null, cachedFloorKey = '';
-
-/** Bake the sprite set once (the baker caches the map itself); null when
- * the baker scripts did not load, so the game can still paint markers. */
 let spriteMap = null, spriteBakeTried = false;
 function bakedSprites() {
   if (spriteMap) return spriteMap;
@@ -26,34 +25,25 @@ function bakedSprites() {
   try { spriteMap = window.PrismSprites.bakeSprites(); } catch { spriteMap = null; }
   return spriteMap;
 }
-
-/** Draw one baked sprite; false when the baker is unavailable (caller then
- * paints the last-resort marker). A sprite draw must never break a frame. */
 function drawSpriteSafe(ctx, name, x, y, scale, opts) {
   const api = window.PrismSprites;
   if (!api || !bakedSprites()) return false;
   try { api.drawSprite(ctx, name, x, y, scale, opts); return true; }
   catch { return false; }
 }
-
-/** Last-resort marker if the baker failed to load: a plain coloured disc
- * so the game stays playable. Never used in the shipped game — the baker
- * scripts are local and load before this file. */
 function drawFallbackMarker(ctx, x, y, radius, color) {
   ctx.fillStyle = color || '#ffffff';
   ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.stroke();
 }
-
-/** Draw scale per kind (1 = 128px on screen). Tuned so figures read at
- * 768x480 — and at 300px cover width: boss 1.35, swarm 0.45, player 0.74
- * (cover scale ~1.35x on Warden & Overlord, v2.1). */
-const ENEMY_SCALE = { ironclad: 0.55, spitter: 0.5, swarm: 0.45, dasher: 0.5, shielder: 0.55, sniper: 0.5, bomber: 0.5 };
-const PLAYER_SCALE = 0.74, BOSS_SCALE = 1.35, WARDEN_SCALE = 0.9;
-
+// Draw scale per kind (1 = 128px on screen). Tuned so figures read at
+// 768x480 — and at 300px cover width: boss 1.5, player 0.85 (v2.2 — the hero
+// and the Overlord must carry the cover, not hide in the glow).
+const ENEMY_SCALE = { ironclad: 0.6, spitter: 0.55, swarm: 0.5, dasher: 0.55, shielder: 0.6, sniper: 0.55, bomber: 0.55 };
+const PLAYER_SCALE = 0.85, BOSS_SCALE = 1.5, WARDEN_SCALE = 0.9;
 function projectIso(wx, wy, view) {
   return { x: view.w / 2 + (wx - CENTRE - (wy - CENTRE)) * ISO_X,
-           y: view.h * 0.24 + (wx - CENTRE + (wy - CENTRE)) * ISO_Y };
+           y: view.h * 0.28 + (wx - CENTRE + (wy - CENTRE)) * ISO_Y };
 }
 function projectIsoRaised(wx, wy, heightPx, view) {
   const p = projectIso(wx, wy, view); return { x: p.x, y: p.y - heightPx };
@@ -67,9 +57,6 @@ function traceDiamondPath(ctx, corners) {
   for (let i = 1; i < 4; i++) ctx.lineTo(corners[i].x, corners[i].y);
   ctx.closePath();
 }
-
-// Fixed-seed RNG (mulberry32) so the floor speckle is identical on every
-// load — the same URL must always render the same screenshot.
 function seededSpeckleRng(seed) {
   let a = seed >>> 0;
   return function () {
@@ -80,39 +67,115 @@ function seededSpeckleRng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
 function buildProceduralFloorTexture() {
-  // Engraved stone/metal tiles: 512x512 offscreen canvas, sampled as a
-  // repeating pattern inside the arena diamond. Rivets + rune circles.
+  // Bright marble + bronze tiles (v2.2): warm tan marble, bronze inlay,
+  // gold rivets — the floor reads as a sunlit courtyard, not a dark slab.
   const size = 512, tile = 64, c = document.createElement('canvas');
   c.width = size; c.height = size;
   const g = c.getContext('2d');
-  g.fillStyle = '#2a2f3d'; g.fillRect(0, 0, size, size);
+  g.fillStyle = '#b39b6d'; g.fillRect(0, 0, size, size);
   for (let ty = 0; ty < size / tile; ty++) {
     for (let tx = 0; tx < size / tile; tx++) {
-      g.fillStyle = (tx + ty) % 2 === 0 ? '#323848' : '#2c3140';
+      g.fillStyle = (tx + ty) % 2 === 0 ? '#bda878' : '#a89468';
       g.fillRect(tx * tile, ty * tile, tile, tile);
-      g.strokeStyle = 'rgba(150,170,210,0.16)'; g.lineWidth = 2;
+      g.strokeStyle = 'rgba(90,60,20,0.35)'; g.lineWidth = 2;
       g.strokeRect(tx * tile + 4, ty * tile + 4, tile - 8, tile - 8);
-      g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1;
+      g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 1;
       g.strokeRect(tx * tile + 8, ty * tile + 8, tile - 16, tile - 16);
-      g.fillStyle = 'rgba(200,220,255,0.22)';
+      g.fillStyle = 'rgba(255,220,140,0.55)';
       for (const [rx, ry] of [[10, 10], [tile - 10, 10], [10, tile - 10], [tile - 10, tile - 10]]) {
         g.beginPath(); g.arc(tx * tile + rx, ty * tile + ry, 2.5, 0, Math.PI * 2); g.fill();
       }
-      g.strokeStyle = 'rgba(140,190,255,0.13)';
+      g.strokeStyle = 'rgba(120,80,20,0.35)';
       g.beginPath(); g.arc(tx * tile + tile / 2, ty * tile + tile / 2, 11, 0, Math.PI * 2); g.stroke();
       g.beginPath(); g.arc(tx * tile + tile / 2, ty * tile + tile / 2, 5, 0, Math.PI * 2); g.stroke();
     }
   }
   const speckle = seededSpeckleRng(20261202);
-  for (let i = 0; i < 900; i++) { // speckle wear so the floor never looks flat
-    g.fillStyle = speckle() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = speckle() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
     g.fillRect(speckle() * size, speckle() * size, 2, 2);
   }
   return c;
 }
-
+// ---------- FORTRESS BACKDROP (v2.2): the black void is gone ------------
+// Screen-space stonework behind the arena diamond: warm sky, crenellated
+// fortress wall with towers, a clock tower (top-left), iron fence, stone
+// pillars with burning lanterns, a flagstone courtyard and two monumental
+// gears turning slowly in the bottom corners. All fixed coordinates —
+// deterministic; the gears turn on S.time, the same clock as everything else.
+function drawFortressBackdrop(ctx, S, view) {
+  const w = view.w, h = view.h, t = S.time || 0;
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#eedcae'); sky.addColorStop(0.35, '#d9bd85'); sky.addColorStop(1, '#8a6a44');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  // Sun glow, top-right, warm.
+  const sun = ctx.createRadialGradient(1080, 60, 10, 1080, 60, 260);
+  sun.addColorStop(0, 'rgba(255,244,200,0.85)'); sun.addColorStop(1, 'rgba(255,244,200,0)');
+  ctx.fillStyle = sun; ctx.fillRect(820, 0, 460, 320);
+  // Fortress wall band y0..150: stone courses + crenellations + 2 towers.
+  ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 0, w, 150);
+  ctx.fillStyle = '#8a6a44'; ctx.fillRect(0, 138, w, 12);
+  ctx.fillStyle = '#c9ab72'; ctx.fillRect(0, 0, w, 6);
+  ctx.strokeStyle = 'rgba(60,40,16,0.4)'; ctx.lineWidth = 2;
+  for (let y = 24; y < 140; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  for (let x = 0; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x + 32, 28); ctx.lineTo(x + 32, 138); ctx.stroke(); }
+  for (let x = 0; x < w; x += 48) { ctx.fillStyle = '#a8895e'; ctx.fillRect(x, 0, 30, 22); ctx.fillStyle = '#c9ab72'; ctx.fillRect(x, 0, 30, 5); }
+  // Round tower, right (x~1100..1220): drum + conical roof + lit window.
+  ctx.fillStyle = '#9a7a50'; ctx.fillRect(1108, 0, 112, 150);
+  ctx.fillStyle = '#7a5a34'; ctx.fillRect(1108, 0, 14, 150); ctx.fillStyle = '#c9ab72'; ctx.fillRect(1206, 0, 14, 150);
+  ctx.fillStyle = '#5a3a1e'; ctx.beginPath(); ctx.moveTo(1096, 8); ctx.lineTo(1164, -58); ctx.lineTo(1232, 8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(1164, 78, 12, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(1164, 78, 12, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(1164, 66); ctx.lineTo(1164, 90); ctx.moveTo(1152, 78); ctx.lineTo(1176, 78); ctx.stroke();
+  // Clock tower, top-left (x~60..200): tall drum, gold clock face, roof.
+  ctx.fillStyle = '#9a7a50'; ctx.fillRect(64, 0, 124, 230);
+  ctx.fillStyle = '#7a5a34'; ctx.fillRect(64, 0, 12, 230); ctx.fillStyle = '#c9ab72'; ctx.fillRect(176, 0, 12, 230);
+  ctx.fillStyle = '#5a3a1e'; ctx.beginPath(); ctx.moveTo(52, 6); ctx.lineTo(126, -52); ctx.lineTo(200, 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e8c96a'; ctx.beginPath(); ctx.arc(126, 82, 40, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(126, 82, 40, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#f7ecd0'; ctx.beginPath(); ctx.arc(126, 82, 33, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.beginPath(); ctx.moveTo(126 + Math.cos(a) * 28, 82 + Math.sin(a) * 28); ctx.lineTo(126 + Math.cos(a) * 32, 82 + Math.sin(a) * 32); ctx.stroke(); }
+  ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(126, 82); ctx.lineTo(126 - 12, 82 - 18); ctx.moveTo(126, 82); ctx.lineTo(126 + 18, 82 - 8); ctx.stroke();
+  ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(126, 82, 4, 0, Math.PI * 2); ctx.fill();
+  // Iron fence band y150..186: rails + bars + gold finials (shows at the sides).
+  ctx.fillStyle = '#241d16'; ctx.fillRect(0, 152, w, 5); ctx.fillRect(0, 178, w, 5);
+  for (let x = 8; x < w; x += 16) { ctx.fillRect(x, 150, 4, 36); ctx.fillStyle = '#e8c96a'; ctx.fillRect(x - 1, 146, 6, 5); ctx.fillStyle = '#241d16'; }
+  // Stone pillars with burning lanterns, left + right mid-height.
+  for (const px of [36, 1216]) {
+    ctx.fillStyle = '#9a7a50'; ctx.fillRect(px, 230, 46, 300);
+    ctx.fillStyle = '#7a5a34'; ctx.fillRect(px, 230, 8, 300); ctx.fillStyle = '#c9ab72'; ctx.fillRect(px + 38, 230, 8, 300);
+    ctx.fillStyle = '#b39b6d'; ctx.fillRect(px - 6, 218, 58, 16); ctx.fillRect(px - 6, 524, 58, 14);
+    const lx = px + 23, ly = 206;
+    ctx.fillStyle = '#241d16'; ctx.fillRect(lx - 12, ly - 14, 24, 26);
+    ctx.fillStyle = '#ffd27a'; ctx.fillRect(lx - 8, ly - 10, 16, 18);
+    ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.arc(lx, ly - 1, 6, 0, Math.PI * 2); ctx.fill();
+    const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 70);
+    glow.addColorStop(0, 'rgba(255,210,122,0.5)'); glow.addColorStop(1, 'rgba(255,210,122,0)');
+    ctx.fillStyle = glow; ctx.fillRect(lx - 70, ly - 70, 140, 140);
+  }
+  // Flagstone courtyard, bottom: big warm slabs + grout.
+  ctx.fillStyle = '#a8895e'; ctx.fillRect(0, 540, w, 180);
+  ctx.strokeStyle = 'rgba(60,40,16,0.45)'; ctx.lineWidth = 3;
+  for (let y = 540; y < h; y += 46) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  for (let x = 0; x < w; x += 118) { const off = (Math.floor(x / 118) % 2) * 59; ctx.beginPath(); ctx.moveTo(x + off, 540); ctx.lineTo(x + off, h); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,220,140,0.18)'; ctx.fillRect(0, 540, w, 8);
+  // Monumental gears turning slowly in the bottom corners (baked gear sprite).
+  const api = window.PrismSprites;
+  if (api && bakedSprites()) {
+    try { api.drawGear(ctx, 82, 636, 46, t * 0.15); } catch { /* backdrop never breaks the frame */ }
+    try { api.drawGear(ctx, 1198, 636, 46, -t * 0.12); } catch { /* backdrop never breaks the frame */ }
+  }
+  // Small floor lanterns flanking the Warden bar (warm pools of light).
+  for (const lx of [330, 950]) {
+    ctx.fillStyle = '#241d16'; ctx.fillRect(lx - 9, 632, 18, 22);
+    ctx.fillStyle = '#ffd27a'; ctx.fillRect(lx - 6, 636, 12, 14);
+    const glow = ctx.createRadialGradient(lx, 643, 2, lx, 643, 56);
+    glow.addColorStop(0, 'rgba(255,210,122,0.45)'); glow.addColorStop(1, 'rgba(255,210,122,0)');
+    ctx.fillStyle = glow; ctx.fillRect(lx - 56, 587, 112, 112);
+  }
+}
 function drawTexturedArenaFloor(ctx, S, view) {
   if (!cachedFloorTexture || cachedFloorKey !== `${view.w}x${view.h}`) {
     cachedFloorTexture = buildProceduralFloorTexture(); cachedFloorKey = `${view.w}x${view.h}`;
@@ -121,103 +184,75 @@ function drawTexturedArenaFloor(ctx, S, view) {
   ctx.save(); traceDiamondPath(ctx, corners); ctx.clip();
   ctx.fillStyle = ctx.createPattern(cachedFloorTexture, 'repeat');
   ctx.fillRect(0, 0, view.w, view.h);
-  // Brass inlay rings around the warden plinth (the Graze Ring lives on the
-  // player instead — see drawPlayerWarden — so the two are never confused).
-  ctx.strokeStyle = 'rgba(212,175,105,0.55)'; ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(212,175,105,0.6)'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 118, 42, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(212,175,105,0.25)'; ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(212,175,105,0.3)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.ellipse(centre.x, centre.y, 150, 54, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
-  // Raised plinth edge under the diamond.
   ctx.strokeStyle = '#14161d'; ctx.lineWidth = 10; traceDiamondPath(ctx, corners); ctx.stroke();
-  ctx.strokeStyle = 'rgba(212,175,105,0.4)'; ctx.lineWidth = 2; traceDiamondPath(ctx, corners); ctx.stroke();
+  ctx.strokeStyle = 'rgba(212,175,105,0.5)'; ctx.lineWidth = 2; traceDiamondPath(ctx, corners); ctx.stroke();
 }
-
-/** Dry trees outside the arena diamond, in screen space (the view is a
- * fixed 1280x720): left verge, bottom-left and bottom-right dark zones,
- * clear of the HUD, the counters panel and the Warden bar. */
 const TREES = [{ x: 60, y: 380, s: 0.6 }, { x: 150, y: 640, s: 0.7 }, { x: 1130, y: 640, s: 0.7 }];
 function drawTrees(ctx, S) {
   const api = window.PrismSprites;
   if (!api || !bakedSprites()) return;
-  // Sway by hand instead of drawTreeSway: that helper forces shadow:true,
-  // and the shadow is drawn 52*scale below the anchor — correct for a
-  // 'center' anchor, but detached below the ground for a 'feet' anchor.
-  // The tree def already paints its own root shadow, so no extra shadow.
   const lean = Math.sin(S.time || 0) * 0.05;
   for (const t of TREES) {
     try { api.drawSprite(ctx, 'tree', t.x, t.y, t.s, { anchor: 'feet', face: lean, shadow: false }); } catch { /* trees never break the frame */ }
   }
 }
-
 function drawWardenCore(ctx, S, view) {
   const p = projectIso(CENTRE, CENTRE, view);
-  // Feet planted on the plinth (p.y + 6), gentle breathing pulse. The baked
-  // sprite carries its own plinth, brass ring and ground shadow; its HP
-  // colour-coding is gone — the HUD Warden bar and the light flare show
-  // the crystal's health now, the bake is static.
   const pulse = 1 + Math.sin((S.time || 0) * 3) * 0.02;
   if (!drawSpriteSafe(ctx, 'wardenCore', p.x, p.y + 6, WARDEN_SCALE * pulse, { anchor: 'feet' })) {
     drawFallbackMarker(ctx, p.x, p.y - 40, 24, '#7fe7ff');
   }
 }
-
 function drawPlayerWarden(ctx, S, view) {
   const player = S.player; if (!player) return;
   const p = projectIsoRaised(player.x, player.y, 48 * PLAYER_SCALE, view), base = projectIso(player.x, player.y, view);
-  // Overdrive Aura: while S.overdriveT > 0 the Warden burns gold — a
-  // pulsing glow plus a rotating dashed ring on the ground, drawn under
-  // the sprite so the figure stands inside it. Visual only, no scoring.
+  // Overdrive Aura (v2.2): gold-cyan — a pulsing glow + TWO counter-rotating
+  // dashed rings (gold inner, cyan outer) + rune ticks, drawn under the
+  // sprite so the Warden stands inside it. Visual only, no scoring.
   if ((S.overdriveT || 0) > 0) {
     const pulse = 0.5 + Math.sin((S.time || 0) * 8) * 0.2;
-    const glow = ctx.createRadialGradient(base.x, base.y, 6, base.x, base.y, 78);
-    glow.addColorStop(0, `rgba(255, 176, 32, ${0.4 * pulse + 0.15})`);
-    glow.addColorStop(1, 'rgba(255, 176, 32, 0)');
+    const glow = ctx.createRadialGradient(base.x, base.y, 6, base.x, base.y, 92);
+    glow.addColorStop(0, `rgba(255, 210, 122, ${0.45 * pulse + 0.2})`);
+    glow.addColorStop(0.55, `rgba(46, 230, 214, ${0.22 * pulse + 0.08})`);
+    glow.addColorStop(1, 'rgba(46, 230, 214, 0)');
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = glow;
-    ctx.fillRect(base.x - 78, base.y - 78, 156, 156);
+    ctx.fillRect(base.x - 92, base.y - 92, 184, 184);
     ctx.restore();
     ctx.save();
     ctx.strokeStyle = `rgba(255, 210, 122, ${0.85 * pulse + 0.15})`;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([14, 10]);
-    ctx.lineDashOffset = -(S.time || 0) * 40;
+    ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -(S.time || 0) * 40;
     ctx.beginPath(); ctx.ellipse(base.x, base.y, 95, 48, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
+    ctx.strokeStyle = `rgba(46, 230, 214, ${0.8 * pulse + 0.15})`;
+    ctx.lineWidth = 2; ctx.setLineDash([8, 12]); ctx.lineDashOffset = (S.time || 0) * 30;
+    ctx.beginPath(); ctx.ellipse(base.x, base.y, 116, 59, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]); ctx.restore();
   }
-  // Face the aim: the baked warden faces +x, so mirror it when aiming left.
-  // (The player has no gear, so flipping never unseats anything.)
   const flip = (S.aimX || 0) < player.x;
   if (!drawSpriteSafe(ctx, 'player', p.x, p.y, PLAYER_SCALE, { anchor: 'center', shadow: true, flip })) {
     drawFallbackMarker(ctx, p.x, p.y, 20, '#7fe7ff');
   }
-  if (typeof player.hp === 'number') { // tiny HP pips under the warden
+  if (typeof player.hp === 'number') {
     ctx.fillStyle = '#ff6b6b';
     for (let i = 0; i < Math.max(0, Math.ceil(player.hp)); i++) ctx.fillRect(base.x - 14 + i * 9, base.y + 12, 7, 3);
   }
-  // Graze Ring: kills inside this ring (110 world units around the PLAYER)
-  // score double. Dashed cyan ellipse, 110 units projected to iso.
   ctx.save();
   ctx.strokeStyle = 'rgba(46,230,214,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
   ctx.beginPath(); ctx.ellipse(base.x, base.y, 79, 40, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]); ctx.restore();
 }
-
 function drawThinEnemyHpBar(ctx, x, y, radius, hp, maxHp) {
   if (typeof hp !== 'number' || typeof maxHp !== 'number' || maxHp <= 0) return;
   const ratio = Math.max(0, hp / maxHp);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 16, y - radius - 12, 32, 4);
   ctx.fillStyle = ratio > 0.5 ? '#7ee081' : '#ffb020'; ctx.fillRect(x - 16, y - radius - 12, 32 * ratio, 4);
 }
-
-// Clamp a world position inside the visible arena diamond. Spawn data lives
-// in screen-ish coords (up to 1190x660) while the renderer maps the 800x800
-// world square, so unclamped raiders project into the dark space outside the
-// diamond (or above the canvas). The x+y floor keeps raised sprites (18px
-// lift + ~20px body + HP bar) fully on-screen. Render-only: spawn logic
-// and hit detection keep the original coordinates.
 const ARENA_MIN_SUM = 640;
 function clampToArena(x, y) {
   const cx = Math.max(0, Math.min(ARENA, x));
@@ -225,23 +260,18 @@ function clampToArena(x, y) {
   if (cx + cy < ARENA_MIN_SUM) cy = Math.min(ARENA, ARENA_MIN_SUM - cx);
   return { x: cx, y: cy };
 }
-
 function drawEnemiesAndBoss(ctx, S, view) {
   const list = (S.enemies || []).slice();
-  list.sort((a, b) => (a.x + a.y) - (b.x + b.y)); // painter's order: far first
+  list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
   const api = window.PrismSprites;
   const gears = api && api.GEAR_ANCHORS ? api.GEAR_ANCHORS : null;
   for (const enemy of list) {
     const clamped = clampToArena(enemy.x, enemy.y);
     const scale = ENEMY_SCALE[enemy.kind] || 0.5;
-    // Raised 48*scale so the baked feet (≈ y+48) sit on the ground.
     const p = projectIsoRaised(clamped.x, clamped.y, 48 * scale, view);
-    // Sprites face +x and never flip: the gear anchor is baked in the same
-    // frame, so flipping the sprite would unseat its gear.
     if (!drawSpriteSafe(ctx, enemy.kind, p.x, p.y, scale, { anchor: 'center', shadow: true })) {
       drawFallbackMarker(ctx, p.x, p.y, 20, enemy.color || '#ffffff');
     } else if (gears && gears[enemy.kind]) {
-      // Spinning clockwork gear on top, same game time for every gear.
       try { api.drawEnemyGear(ctx, enemy.kind, p.x, p.y, scale, S.time || 0); } catch { /* a gear must never break the frame */ }
     }
     drawThinEnemyHpBar(ctx, p.x, p.y, 58 * scale, enemy.hp, enemy.maxHp);
@@ -256,15 +286,17 @@ function drawEnemiesAndBoss(ctx, S, view) {
   }
   drawThinEnemyHpBar(ctx, p.x, p.y, 58 * BOSS_SCALE, boss.hp, boss.maxHp);
 }
-
 function drawShotsParticlesFloaters(ctx, S, view) {
   const api = window.PrismSprites;
   for (const shot of S.shots || []) {
     const p = projectIsoRaised(shot.x, shot.y, 14, view);
-    // Baked particles: player shots spark pale, enemy shots burn ember —
-    // the kind (not a tint) carries the side, the colours are in the defs.
     if (api && bakedSprites()) {
-      try { api.drawParticle(ctx, shot.from === 'enemy' ? 'ember' : 'spark', p.x, p.y, 4); } catch { /* trail below still shows */ }
+      try {
+        if (shot.from === 'enemy') { // enemy shots burn bigger + a hot halo, so the bullet rain reads at 300px
+          ctx.fillStyle = 'rgba(255,90,0,0.28)'; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI * 2); ctx.fill();
+          api.drawParticle(ctx, 'ember', p.x, p.y, 5);
+        } else api.drawParticle(ctx, 'spark', p.x, p.y, 4);
+      } catch { /* trail below still shows */ }
     } else {
       ctx.fillStyle = shot.from === 'enemy' ? '#ff5a8a' : '#ffe27a';
       ctx.beginPath(); ctx.arc(p.x, p.y, shot.from === 'enemy' ? 5 : 4, 0, Math.PI * 2); ctx.fill();
@@ -275,7 +307,6 @@ function drawShotsParticlesFloaters(ctx, S, view) {
   for (const particle of S.particles || []) {
     const p = projectIsoRaised(particle.x, particle.y, particle.z || 10, view);
     const alpha = Math.max(0, Math.min(1, typeof particle.life === 'number' ? particle.life : 1));
-    // Bomber blasts burn ember-orange; everything else sparks.
     if (api && bakedSprites()) {
       try { api.drawParticle(ctx, particle.color === '#ff7b00' ? 'ember' : 'spark', p.x, p.y, particle.size || 3, null, alpha); } catch { /* skip */ }
     } else {
@@ -285,20 +316,23 @@ function drawShotsParticlesFloaters(ctx, S, view) {
       ctx.globalAlpha = 1;
     }
   }
+  // D13 mitigation (v2.2): every floater gets a dark outline, so spawn/phase
+  // text stays readable even where it crosses the boss HP bar or the banner.
   ctx.textAlign = 'center'; ctx.font = 'bold 15px monospace';
-  for (const floater of S.floaters || []) { // floating damage/bonus numbers
+  for (const floater of S.floaters || []) {
     const age = floater.t || 0, p = projectIsoRaised(floater.x, floater.y, 34 + age * 26, view);
     ctx.globalAlpha = Math.max(0, 1 - age / 1.1);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.strokeText(String(floater.text), p.x, p.y);
     ctx.fillStyle = floater.color || '#ffe27a'; ctx.fillText(String(floater.text), p.x, p.y); ctx.globalAlpha = 1;
   }
 }
-
 function drawHazardGroundTint(ctx, S, view) {
   const hazard = S.hazard; if (!hazard) return;
   const centre = projectIso(CENTRE, CENTRE, view);
   ctx.save();
   if (hazard.kind === 'storm') {
-    if (hazard.telegraphT > 0) { // dashed strike circle while lightning winds up
+    if (hazard.telegraphT > 0) {
       const tc = clampToArena(hazard.strikeX, hazard.strikeY);
       const tp = projectIso(tc.x, tc.y, view);
       ctx.strokeStyle = 'rgba(191,227,255,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
@@ -319,13 +353,10 @@ function drawHazardGroundTint(ctx, S, view) {
   }
   ctx.restore();
 }
-
 function drawPrismRender(ctx, S, view) {
   const safeView = view && view.w && view.h ? view : { w: ctx.canvas.width, h: ctx.canvas.height };
   const state = S || {};
-  const backdrop = ctx.createRadialGradient(safeView.w / 2, safeView.h / 2, 60, safeView.w / 2, safeView.h / 2, Math.max(safeView.w, safeView.h) * 0.75);
-  backdrop.addColorStop(0, '#232838'); backdrop.addColorStop(1, '#07080d');
-  ctx.fillStyle = backdrop; ctx.fillRect(0, 0, safeView.w, safeView.h);
+  drawFortressBackdrop(ctx, state, safeView);
   drawTexturedArenaFloor(ctx, state, safeView);
   drawTrees(ctx, state);
   drawWardenCore(ctx, state, safeView);
@@ -334,5 +365,4 @@ function drawPrismRender(ctx, S, view) {
   drawShotsParticlesFloaters(ctx, state, safeView);
   drawHazardGroundTint(ctx, state, safeView);
 }
-
 window.PrismRender = { draw: drawPrismRender, projectIso };
