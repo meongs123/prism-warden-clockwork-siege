@@ -148,9 +148,13 @@ function drawBossHpBar(ctx, S, w) {
   const boss = S.boss;
   if (!boss) return;
   const ratio = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
-  const barW = 520;
+  // Boss header stack, spaced so nothing touches: WAVE pill ends y126,
+  // title baseline y154, bar y162..178, hazard banner baseline y230.
+  // Bar narrowed to 480 so its right end (x880) clears the Colossus
+  // sprite (left edge ~x896 at 1280x720).
+  const barW = 480;
   const x = (w - barW) / 2;
-  const y = 140;
+  const y = 162;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ff2e63';
   ctx.font = 'bold 16px monospace';
@@ -167,8 +171,10 @@ function drawBossHpBar(ctx, S, w) {
 }
 
 function drawEnemyCountersPanel(ctx, S, w, h) {
-  // Right-hand panel: every enemy kind + its counter. Always visible so
-  // the system is provable in a single screenshot.
+  // Right-hand panel: every enemy kind + its counter. Visible during play
+  // so the system is provable in a single screenshot; hidden while the
+  // Field Guide is open (drawPrismHud skips it) — the guide panel covers
+  // this corner and the two texts collided in the guide screenshot.
   const rows = counterRows();
   const panelW = 218;
   // +18px foot room: the GRAZE RING reminder sits below the last weakness
@@ -222,7 +228,10 @@ function drawHazardBanner(ctx, S, w) {
   ctx.textAlign = 'center';
   ctx.fillStyle = hazard.kind === 'storm' ? '#b8d4ff' : hazard.kind === 'surge' ? '#ffb020' : '#2ee6d6';
   ctx.font = 'bold 14px monospace';
-  ctx.fillText(labels[hazard.kind] || 'HAZARD', w / 2, 168);
+  // Baseline y230: 52px clear of the boss bar bottom (y178) and below the
+  // cover scene's '+800 GRAZE x8' floater (bottom ~y211) — y202 sat
+  // directly on top of that floater.
+  ctx.fillText(labels[hazard.kind] || 'HAZARD', w / 2, 230);
 }
 
 function drawGameOverScreen(ctx, S, w, h) {
@@ -299,7 +308,10 @@ function drawPrismHud(ctx, S) {
   drawWaveNumber(ctx, state, w);
   drawBossHpBar(ctx, state, w);
   drawHazardBanner(ctx, state, w);
-  drawEnemyCountersPanel(ctx, state, w, h);
+  // Hide the counters panel while the Field Guide is open — the guide
+  // parchment covers this corner and the two texts collided (guide shot).
+  const guideOpen = state.showGuide === true || state.guideOpen === true || state.mode === 'attract';
+  if (!guideOpen) drawEnemyCountersPanel(ctx, state, w, h);
   drawWardenHpBar(ctx, state, w, h);
   // Controls hint, bottom-left, small and out of the action.
   ctx.textAlign = 'left';

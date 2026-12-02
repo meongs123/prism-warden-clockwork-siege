@@ -32,6 +32,23 @@ function guideRows() {
   }));
 }
 
+/** Word-wrap one string to lines that fit maxWidth (measured, not guessed). */
+function wrapGuideText(ctx, text, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const word of String(text).split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
 const GUIDE_RULES = [
   'GRAZE RING — kills close to YOU (the player) score double.',
   'Ring multiplier climbs x2 -> x4 -> x6 -> x8 while you graze.',
@@ -144,7 +161,14 @@ function drawGuidePanel(ctx, S, w, h) {
     ctx.fillText(enemy.trait, x + 78, rowY + 14);
     ctx.fillStyle = '#1d4a7a';
     ctx.font = 'bold 12px monospace';
-    ctx.fillText(`COUNTER: ${enemy.counter}`, x + 330, rowY - 2);
+    // Counter column wraps to two lines inside the parchment: one line
+    // overran the right edge and collided with the panel behind it.
+    // Column runs x+440 .. panel inner edge (panelW-40), i.e. 400px wide —
+    // measured: the longest trait (SWARM, 347px) ends at x+425, so x+400
+    // still collided with counter line 2; x+440 clears it.
+    const counterLines = wrapGuideText(ctx, `COUNTER: ${enemy.counter}`, panelW - 480);
+    ctx.fillText(counterLines[0] || '', x + 440, rowY - 2);
+    if (counterLines[1]) ctx.fillText(counterLines[1], x + 440, rowY + 14);
     if (i < GUIDE_ENEMIES.length - 1) {
       ctx.strokeStyle = 'rgba(43, 74, 122, 0.25)';
       ctx.beginPath();

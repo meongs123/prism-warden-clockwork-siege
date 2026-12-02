@@ -149,40 +149,52 @@ function drawPlayerWarden(ctx, S, view) {
 
 function drawEnemySilhouette(ctx, kind, radius, time) {
   // Every kind: distinct silhouette + colour, readable without labels.
+  // A heavy near-black outline (OUTLINE) rims each silhouette so it still
+  // reads as a solid shape when the frame is shrunk (contact sheet /
+  // 768x480 / 300px cover test) — the flat fills alone washed into the
+  // arena floor at small sizes.
+  const OUTLINE = '#0b0d12';
   ctx.save();
   if (kind === 'ironclad') { // heavy grey riveted square
     ctx.fillStyle = '#8d99ae'; ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
-    ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 3; ctx.strokeRect(-radius, -radius, radius * 2, radius * 2);
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5; ctx.strokeRect(-radius, -radius, radius * 2, radius * 2);
     ctx.fillStyle = '#ff5a4d'; ctx.fillRect(-5, -5, 10, 10);
   } else if (kind === 'spitter') { // magenta triangle, spits from the tip
     ctx.fillStyle = '#e26ee5';
     ctx.beginPath(); ctx.moveTo(0, -radius - 6); ctx.lineTo(radius, radius); ctx.lineTo(-radius, radius); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4; ctx.stroke();
     ctx.fillStyle = '#2b0a2e'; ctx.beginPath(); ctx.arc(0, 2, 6, 0, Math.PI * 2); ctx.fill();
   } else if (kind === 'swarm') { // three small amber orbs
     ctx.fillStyle = '#ffb020';
-    for (const [ox, oy] of [[-9, 4], [9, 4], [0, -9]]) { ctx.beginPath(); ctx.arc(ox, oy, 8, 0, Math.PI * 2); ctx.fill(); }
+    for (const [ox, oy] of [[-9, 4], [9, 4], [0, -9]]) {
+      ctx.beginPath(); ctx.arc(ox, oy, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5; ctx.stroke();
+    }
     ctx.fillStyle = '#201400'; ctx.beginPath(); ctx.arc(0, -9, 3, 0, Math.PI * 2); ctx.fill();
   } else if (kind === 'dasher') { // slim cyan dart
     ctx.fillStyle = '#2ee6d6';
     ctx.beginPath(); ctx.moveTo(0, -radius - 8); ctx.lineTo(radius * 0.55, radius); ctx.lineTo(0, radius * 0.45); ctx.lineTo(-radius * 0.55, radius); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#0a5a52'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4; ctx.stroke();
   } else if (kind === 'shielder') { // violet hexagon + bright shield arc
     ctx.fillStyle = '#8b7bff'; ctx.beginPath();
     for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i - Math.PI / 2; const px = Math.cos(a) * radius, py = Math.sin(a) * radius; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
     ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4; ctx.stroke();
     ctx.strokeStyle = '#c9f2ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, radius + 5, -Math.PI * 0.8, Math.PI * 0.2); ctx.stroke();
   } else if (kind === 'sniper') { // long thin green needle + red scope eye
     ctx.fillStyle = '#7ee081'; ctx.fillRect(-3, -radius - 10, 6, radius * 2 + 20);
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3.5; ctx.strokeRect(-3, -radius - 10, 6, radius * 2 + 20);
     ctx.fillStyle = '#1d4d1f'; ctx.beginPath(); ctx.arc(0, -radius - 12, 5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ff2e63'; ctx.beginPath(); ctx.arc(0, -radius - 12, 2, 0, Math.PI * 2); ctx.fill();
   } else if (kind === 'bomber') { // round red bomb + sparking fuse
     ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#7a0d08'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4.5; ctx.stroke();
     ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, -radius); ctx.quadraticCurveTo(8, -radius - 10, 14, -radius - 6); ctx.stroke();
     ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.arc(14, -radius - 6, Math.max(1.5, 2 + Math.sin(time * 18) * 1.5), 0, Math.PI * 2); ctx.fill();
   } else { // unknown kind: plain white circle, never invisible
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 4; ctx.stroke();
   }
   ctx.restore();
 }
