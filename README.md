@@ -107,6 +107,8 @@ npx serve game
 
 All screenshots are taken from real gameplay — there is no staged scene path. `?seed=N` repeats one run's opening formation (same spawn sequence for the same seed).
 
+The four screenshots come from real gameplay across several attempts/restarts within one mission session — scores differ between shots because shot 04 is from a later attempt after a restart (the 23,880 high score is real, persisted from the earlier attempt).
+
 ## Determinism
 
 Two separate claims, both checkable:
