@@ -87,8 +87,8 @@ const THREAT_PHRASES = {
 function nextWavePreview(S) {
   if (S.nextBoss) {
     return [
-      { name: 'GEARHEART COLOSSUS', color: '#ff3b30', counter: 'GRAZE + FOCUS — graze bursts, pour fire' },
-      { name: 'SWARM x4', color: '#ffb020', counter: 'PULSE — sweeps the pack' },
+      { kind: 'boss', name: 'GEARHEART COLOSSUS', color: '#ff3b30', counter: 'GRAZE + FOCUS — graze bursts, pour fire' },
+      { kind: 'swarm', name: 'SWARM x4', color: '#ffb020', counter: 'PULSE — sweeps the pack' },
     ];
   }
   const kinds = Array.isArray(S.nextWave) ? [...new Set(S.nextWave)] : [];
@@ -97,14 +97,28 @@ function nextWavePreview(S) {
   return kinds.slice(0, 2).map((k) => {
     const row = table && table[k];
     return row
-      ? { name: row.name, color: row.color, counter: `${row.counter} — ${THREAT_PHRASES[k] || ''}` }
-      : { name: String(k).toUpperCase(), color: '#ffffff', counter: '' };
+      ? { kind: k, name: row.name, color: row.color, counter: `${row.counter} — ${THREAT_PHRASES[k] || ''}` }
+      : { kind: k, name: String(k).toUpperCase(), color: '#ffffff', counter: '' };
   });
+}
+
+/** Enemy miniature: the real baked sprite for this kind, drawn ~20px
+ * (128px sprite at scale 0.16), centred on (x, y). Same access pattern as
+ * fieldGuideOverlay.js (window.PrismSprites, loaded before this file).
+ * No geometric fallback: if the baker is unavailable the slot stays empty
+ * rather than drawing a plain shape (standing no-geometry rule). */
+const STRIP_MINI_SCALE = 0.16;
+function drawStripMiniature(ctx, kind, x, y) {
+  const api = window.PrismSprites;
+  if (!api || typeof api.drawSprite !== 'function') return;
+  try { api.drawSprite(ctx, kind, x, y, STRIP_MINI_SCALE, {}); } catch { /* a miniature must never break the frame */ }
 }
 
 /** Next-Wave Threat Strip (top-right, under CREDITS): icon + name + the
  * counter action for the next wave's first 2 kinds. The data is the real
- * pre-rolled next wave (see prerollNextWave) — never a guess. */
+ * pre-rolled next wave (see prerollNextWave) — never a guess. Between
+ * waves the header counts down live from the real wave-clear timer
+ * (S.waveClearT, 1.4s) — never a static label. */
 function drawThreatStrip(ctx, S, w) {
   const kinds = nextWavePreview(S);
   if (!kinds) return;
@@ -118,11 +132,14 @@ function drawThreatStrip(ctx, S, w) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#ffd27a';
   ctx.font = 'bold 12px monospace';
-  ctx.fillText(`NEXT WAVE ${S.wave + 1}`, x + 10, y + 18);
+  const between = S.betweenWaves === true && typeof S.waveClearT === 'number';
+  const header = between
+    ? `NEXT WAVE ${S.wave + 1} IN ${Math.max(0, S.waveClearT).toFixed(1)}s`
+    : `NEXT WAVE ${S.wave + 1}`;
+  ctx.fillText(header, x + 10, y + 18);
   kinds.forEach((entry, i) => {
     const rowY = y + 26 + i * rowH;
-    ctx.fillStyle = entry.color;
-    ctx.beginPath(); ctx.arc(x + 18, rowY + 9, 6, 0, Math.PI * 2); ctx.fill();
+    drawStripMiniature(ctx, entry.kind, x + 18, rowY + 12);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 12px monospace';
     ctx.fillText(entry.name, x + 30, rowY + 13);

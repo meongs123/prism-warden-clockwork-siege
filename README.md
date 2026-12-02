@@ -69,7 +69,7 @@ HP is the Wave 1 value; HP scales `× (1 + 0.08 × (wave − 1))` and speed `× 
 ### Waves and hazards
 
 - **Wave size:** `min(26, 4 + wave × 2)` raiders. Boss waves field 4 Swarm raiders plus the Colossus.
-- **Threat Strip:** the top-right strip shows the first two kinds of the next wave with their counter actions — the next wave's composition is pre-rolled from the real spawn schedule at the current wave's start, so the strip never guesses.
+- **Threat Strip:** the top-right strip shows the first two kinds of the next wave with their counter actions — the next wave's composition is pre-rolled from the real spawn schedule at the current wave's start, so the strip never guesses. Between waves the header counts down live from the real wave-clear timer (`NEXT WAVE 6 IN 1.4s` → `0.0s`).
 - **Roster unlocks:** Wave 1 — Swarm, Dasher; Wave 2 — + Spitter; Wave 3 — + Ironclad, Shielder; Wave 4+ — all 7 kinds.
 - **Hazards rotate by wave:** Wave 1 storm (lightning strikes marked circles), Wave 2 surge (raiders shoved away from the Warden every 0.5 s), Wave 3 spin (the floor rotates everything around the Warden), then repeat.
 - **The Warden:** 100 HP. Enemy contact drains it; if it hits zero, the siege ends. The player has 3 HP per life, 3 lives, 3 credits.
