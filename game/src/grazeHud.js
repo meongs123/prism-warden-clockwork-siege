@@ -4,7 +4,7 @@
 // the top HUD while the Field Guide is open or on the game-over screen.
 // The charge system is VISUAL ONLY — it never changes scoring (see
 // comboMultiplier.js addGrazeCharge): near misses (+8) and graze kills
-// (+20) fill it; at 100 it spends into 6s of Overdrive, a gold aura on
+// (+20) fill it; at 40 it spends into 6s of Overdrive, a gold aura on
 // the Warden. The bar drains 5/s when idle.
 // API: window.PrismGraze = { draw(ctx, S) }
 // Layout (1280x720): score box y6..68; charge bar y74..92 with the big
@@ -36,7 +36,7 @@ function drawBigMultiplierBadge(ctx, S, w) {
 /** The Graze Charge Bar: fills cyan (gold past 75%) as the player grazes;
  * while Overdrive is live it drains gold with the seconds left on it. */
 function drawGrazeChargeBar(ctx, S, w) {
-  const charge = Math.max(0, Math.min(100, S.grazeCharge || 0));
+  const charge = Math.max(0, Math.min(40, S.grazeCharge || 0));
   const overdrive = (S.overdriveT || 0) > 0;
   const barW = 350, x = w / 2 - 160, y = 74, h = 18;
   // One plate for the whole control: the label sits in its own 112px zone
@@ -51,8 +51,8 @@ function drawGrazeChargeBar(ctx, S, w) {
   ctx.fillStyle = overdrive ? '#ffb020' : '#8fa3c8';
   ctx.font = 'bold 11px monospace';
   ctx.fillText('GRAZE CHARGE', x - 56, y + 13);
-  const fill = overdrive ? Math.max(0, S.overdriveT) / 6 : charge / 100;
-  ctx.fillStyle = overdrive ? '#ffb020' : charge >= 75 ? '#ffd27a' : '#2ee6d6';
+  const fill = overdrive ? Math.max(0, S.overdriveT) / 6 : charge / 40;
+  ctx.fillStyle = overdrive ? '#ffb020' : charge >= 30 ? '#ffd27a' : '#2ee6d6';
   if (fill > 0) ctx.fillRect(x + 2, y + 2, (barW - 4) * Math.max(0, Math.min(1, fill)), h - 4);
   if (overdrive) {
     ctx.textAlign = 'center';

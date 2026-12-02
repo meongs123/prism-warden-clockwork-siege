@@ -57,13 +57,13 @@ export function spawnKillBurst(S, x, y, color, count) {
 }
 
 /** Graze Charge (VISUAL ONLY — it never changes scoring): near misses
- * (+8) and graze kills (+20) fill it; at 100 it spends itself into 6s of
+ * (+8) and graze kills (+20) fill it; at 40 it spends itself into 6s of
  * Overdrive (S.overdriveT), a gold aura on the Warden. Fills during
  * Overdrive extend it by +0.5s, capped at 8s. */
 export function addGrazeCharge(S, amount) {
   if ((S.overdriveT || 0) > 0) { S.overdriveT = Math.min(8, S.overdriveT + 0.5); return; }
-  S.grazeCharge = Math.min(100, (S.grazeCharge || 0) + amount);
-  if (S.grazeCharge >= 100) { S.grazeCharge = 0; S.overdriveT = 6; }
+  S.grazeCharge = Math.min(40, (S.grazeCharge || 0) + amount);
+  if (S.grazeCharge >= 40) { S.grazeCharge = 0; S.overdriveT = 6; }
 }
 
 /**
