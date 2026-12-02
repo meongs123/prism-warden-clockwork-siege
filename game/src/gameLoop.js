@@ -42,7 +42,7 @@ export function createInitialState() {
     waveKills: 0, waveTotal: 0, nextEnemyId: 1,
     dashT: 0, dashCd: 0, parryT: 0, parryCd: 0, invulnT: 0, fireCd: 0,
     dashDirX: 0, dashDirY: -1, aimX: 640, aimY: 300, mouseDown: false,
-    betweenWaves: false, waveClearT: 0, playerHitQueued: false,
+    betweenWaves: false, waveClearT: 0, siegeBroken: false, victoryT: 0, playerHitQueued: false,
     guideOpen: false, showGuide: false, highScores: readHighScores(),
   };
 }
@@ -192,6 +192,10 @@ function updateShots(dt) {
         if (damageBoss(S, SHOT_DAMAGE, isInsideGrazeRing(S, s.x, s.y)) === 'dead') {
           registerBossKill(S, { x: s.x, y: s.y });
           addFloater(S, 640, 240, 'COLOSSUS DOWN — WAVE CLEAR', '#ff3b30');
+          // Loop 1 victory, once per run: Wave 5 happens exactly once (waves
+          // only count up) and siegeBroken resets on restart, so later boss
+          // kills (Wave 10/15/...) pay only the 5000 x multiplier bounty.
+          if (S.wave === 5 && !S.siegeBroken) { S.siegeBroken = true; S.score += 5000; S.victoryT = 2.8; }
           playSound('bossSpawn');
         } else playSound('hit');
         dead = true;
@@ -248,6 +252,7 @@ function updatePlaying(dt) {
   // Graze Charge drains 5/s when idle; Overdrive burns down on its own clock.
   if ((S.overdriveT || 0) > 0) S.overdriveT = Math.max(0, S.overdriveT - dt);
   else S.grazeCharge = Math.max(0, (S.grazeCharge || 0) - 5 * dt);
+  if ((S.victoryT || 0) > 0) S.victoryT = Math.max(0, S.victoryT - dt); // SIEGE BROKEN banner clock
   const dx = (keyRight() ? 1 : 0) - (keyLeft() ? 1 : 0);
   const dy = (keyDown() ? 1 : 0) - (keyUp() ? 1 : 0);
   if (S.dashT > 0) { S.dashT -= dt; S.player.x += S.dashDirX * DASH_SPEED * dt; S.player.y += S.dashDirY * DASH_SPEED * dt; }

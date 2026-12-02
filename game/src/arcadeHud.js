@@ -203,6 +203,28 @@ function drawEnemyCountersPanel(ctx, S, w, h) {
   ctx.fillText('GRAZE RING: risk close = x2-x8', x + 10, y + panelH - 10);
 }
 
+/** SIEGE BROKEN banner (once per run, Wave 5 boss kill; S.victoryT 2.8s).
+ * Gold plate y285..341: clear of the hazard banner plate (y227..253), the top
+ * HUD and the wave-clear floaters (x~856+, y~168..204). Hidden with the guide;
+ * fades over its last 0.6s. Boss bar is gone (boss dead). */
+function drawVictoryBanner(ctx, S, w) {
+  const t = S.victoryT || 0; if (t <= 0) return;
+  const title = 'SIEGE BROKEN', sub = 'WAVE 5 VICTORY  +5,000';
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, t / 0.6);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 15px monospace';
+  const subW = ctx.measureText(sub).width;
+  ctx.font = 'bold 26px monospace';
+  const bw = Math.max(ctx.measureText(title).width, subW) + 48;
+  const x = w / 2 - bw / 2, y = 285;
+  ctx.fillStyle = 'rgba(4, 5, 10, 0.82)'; ctx.fillRect(x, y, bw, 56);
+  ctx.strokeStyle = 'rgba(255, 210, 122, 0.9)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, bw, 56);
+  ctx.fillStyle = '#ffd27a'; ctx.font = 'bold 26px monospace'; ctx.fillText(title, w / 2, y + 24);
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 15px monospace'; ctx.fillText(sub, w / 2, y + 46);
+  ctx.restore();
+}
+
 function drawHazardBanner(ctx, S, w) {
   const hazard = S.hazard;
   if (!hazard) return;
@@ -310,6 +332,7 @@ function drawPrismHud(ctx, S) {
     drawWaveNumber(ctx, state, w);
     drawBossHpBar(ctx, state, w);
     drawHazardBanner(ctx, state, w);
+    drawVictoryBanner(ctx, state, w);
     // Counters panel: hidden with the guide — the parchment covers this
     // corner and the two texts collided (guide shot).
     drawEnemyCountersPanel(ctx, state, w, h);

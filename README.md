@@ -34,6 +34,8 @@ if counter kill (the kind's specific weakness): points × 1.5, rounded
 
 **Boss kill:** `5000 × multiplier` points, +4 chain. Shots that land while the player is grazing deal double damage to the boss.
 
+**Wave 5 victory (once per run):** when the Gearheart Colossus falls on Wave 5, a SIEGE BROKEN banner celebrates and the score gains a flat +5,000 — the Loop 1 victory, once per run (Wave 5 happens exactly once; the flag resets on restart). Later boss kills (Wave 10/15/…) pay only the `5000 × multiplier` bounty.
+
 **Graze Charge / Overdrive (visual only, no scoring):** an enemy shot that whips past within 70 units without hitting adds +8 charge; a graze kill adds +20. Charge drains 5/s when idle. At 40 it converts to 6 seconds of Overdrive (gold aura on the Warden, `OVERDRIVE` readout draining on the bar); fills during Overdrive extend it by +0.5 s, capped at 8 s. The big ×N badge beside the charge bar shows the live multiplier.
 
 **Wave clear:** `+100 × wave` points when the last raider of a wave falls.
