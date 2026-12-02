@@ -3,14 +3,13 @@
 // parry / graze combat and instant restart. Rendering, HUD, Field Guide and
 // sound are Builder B's modules (PrismRender / PrismLight / PrismHud /
 // PrismGuide / PrismAudio); every call is guarded, and fallbackRenderer.js
-// paints the same state when a B module is not loaded. Screenshot scenes come
-// from sceneStaging.js (?scene=cover|guide|boss|gameover, fixed seed 20261202).
+// paints the same state when a B module is not loaded. All screenshots come
+// from real gameplay — there is no staged scene path.
 import { ARENA, WARDEN_POS, createEnemy, damageEnemy, hazardForWave, removeEnemyById, spawnWaveEnemies, updateEnemies, updateHazard } from './enemyRegistry.js';
 import { COUNTER_TABLE, ENEMY_KINDS } from './counterMatrix.js';
 import { damageBoss, isBossWave, spawnBoss, updateBoss } from './bossController.js';
 import { addFloater, isInsideGrazeRing, registerBossKill, registerPlayerHit, spawnKillBurst, tickComboTimer, tickScoreFx } from './comboMultiplier.js';
 import { VIEW, drawFallbackArena, drawFallbackGameover, drawFallbackGuide, drawFallbackHud } from './fallbackRenderer.js';
-import { stageScene } from './sceneStaging.js';
 const STEP = 1 / 60;
 /** Single counter source for the classic-script HUD/Guide (F1). */
 window.COUNTER_TABLE = COUNTER_TABLE;
@@ -18,7 +17,7 @@ window.ENEMY_KINDS = ENEMY_KINDS;
 const PLAYER_SPEED = 300, DASH_SPEED = 920, DASH_TIME = 0.18, DASH_COOLDOWN = 1.1;
 const PARRY_TIME = 0.28, PARRY_COOLDOWN = 1.5, FIRE_INTERVAL = 0.12, SHOT_SPEED = 640, SHOT_DAMAGE = 20;
 const HIGH_SCORE_KEY = 'prism-warden-high-scores';
-/** Mulberry32: a tiny seeded RNG so screenshot scenes render identically. */
+/** Mulberry32: a tiny seeded RNG; ?seed=N repeats one run's opening formation. */
 export function createSeededRandom(seed) {
   let a = seed | 0;
   return function seededRandom() {
@@ -29,10 +28,9 @@ export function createSeededRandom(seed) {
   };
 }
 const params = new URLSearchParams(window.location.search);
-const sceneParam = params.get('scene');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const liveSeed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
-const rng = createSeededRandom(sceneParam ? 20261202 : liveSeed);
+const rng = createSeededRandom(liveSeed);
 /** The one shared state object (the contract Builder B renders from). */
 export function createInitialState() {
   return {
@@ -289,15 +287,4 @@ function frame(now) {
   }
   drawFrame();
 }
-if (sceneParam) {
-  stageScene(sceneParam, S, rng, startGame);
-  let painted = 0;
-  (function paintScene() {
-    drawFrame();
-    painted += 1;
-    if (painted < 2) requestAnimationFrame(paintScene);
-    else window.__shotReady = true;
-  })();
-} else {
-  requestAnimationFrame(frame);
-}
+requestAnimationFrame(frame);
