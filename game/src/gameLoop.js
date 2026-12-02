@@ -233,7 +233,7 @@ function startNextWave() {
     spawnBoss(S, S.wave);
     for (let i = 0; i < 4; i++) S.enemies.push(createEnemy(S.nextEnemyId++, 'swarm', 200 + i * 280, 190, S.wave));
     S.waveTotal = 4;
-    addFloater(S, 640, 300, 'WAVE ' + S.wave + ' — GEARHEART COLOSSUS', '#ff3b30');
+    addFloater(S, 640, 450, 'WAVE ' + S.wave + ' — GEARHEART COLOSSUS', '#ff3b30');
     playSound('bossSpawn');
   } else {
     // Spawn the pre-rolled wave (the Threat Strip already showed it);

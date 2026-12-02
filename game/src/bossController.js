@@ -83,10 +83,12 @@ export function updateBoss(S, dt, rng) {
   if (nextPhase !== boss.phase) {
     boss.phase = nextPhase;
     S.shake = Math.max(S.shake, 8);
-    S.floaters.push({ x: 278, y: 708, text: `PHASE ${nextPhase}`, t: 0, color: '#ff3b30' });
-    // World (278,708) projects to screen ~(330,206) at 1280x720 — beside the
-    // boss HP bar, never on the boss sprite (the old boss.x/boss.y-80 anchor
-    // rendered the label directly over the Colossus).
+    S.floaters.push({ x: 278, y: 858, text: `PHASE ${nextPhase}`, t: 0, color: '#ff3b30' });
+    // World (278,858) projects to screen ~(222,260) at 1280x720 and rises to
+    // ~(249,210) as it fades — below the boss HP bar (y176..192) and clear
+    // of the hazard plate (x481..799), so the phase label never crosses the
+    // bar (the old (278,708) anchor projected to ~(330,206) and slid behind
+    // the bar, D13).
     if (boss.phase === 3) radialBurst(S, boss, 16, 200);
   }
 
