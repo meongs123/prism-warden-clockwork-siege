@@ -59,6 +59,16 @@ const GUIDE_RULES = [
   'Protect the WARDEN CORE. If its HP hits zero, the siege ends.',
 ];
 
+/** Boss attack patterns, one line per phase (numbers from bossController.js:
+ * radial 10 bullets / 3.0s, aimed 3-bullet fan / 2.2s + swarm pair / 6.5s,
+ * spiral 8 bullets + charge at 420 / 2.6s). Each line is kept short enough
+ * to fit the panel in one measured line — verified by the probe, not guessed. */
+const BOSS_PATTERNS = [
+  'PHASE 1 — RADIAL BURST: 10 bullets in a ring every 3.0s. Keep moving through the gaps.',
+  'PHASE 2 — AIMED SPREAD + SUMMONS: 3-bullet fan every 2.2s, a swarm pair every 6.5s. Kill them first.',
+  'PHASE 3 — SPIRAL + CHARGE: 8-bullet spiral, then a charge at 420. Dash through it while invulnerable.',
+];
+
 function drawGuideMiniature(ctx, shape, color, x, y) {
   ctx.save();
   ctx.translate(x, y);
@@ -114,7 +124,7 @@ function drawGuideMiniature(ctx, shape, color, x, y) {
 
 function drawGuidePanel(ctx, S, w, h) {
   const panelW = Math.min(880, w - 80);
-  const panelH = Math.min(620, h - 60);
+  const panelH = Math.min(660, h - 60);
   const x = (w - panelW) / 2;
   const y = (h - panelH) / 2;
   // Parchment card with a blueprint-blue inner frame.
@@ -148,7 +158,7 @@ function drawGuidePanel(ctx, S, w, h) {
   // Enemy rows.
   ctx.textAlign = 'left';
   const rowStartY = y + 118;
-  const rowH = 44;
+  const rowH = 38;
   const GUIDE_ENEMIES = guideRows();
   GUIDE_ENEMIES.forEach((enemy, i) => {
     const rowY = rowStartY + i * rowH;
@@ -187,7 +197,19 @@ function drawGuidePanel(ctx, S, w, h) {
   ctx.fillStyle = '#4a3a20';
   ctx.font = '12px monospace';
   GUIDE_RULES.forEach((rule, i) => {
-    ctx.fillText(`• ${rule}`, x + 40, rulesY + 44 + i * 17);
+    ctx.fillText(`• ${rule}`, x + 40, rulesY + 44 + i * 15);
+  });
+  // Boss pattern book: one line per Colossus phase, with its counter.
+  const patternsY = rulesY + 44 + GUIDE_RULES.length * 15 + 6;
+  ctx.fillStyle = '#2b4a7a';
+  ctx.fillRect(x + 30, patternsY, panelW - 60, 2);
+  ctx.fillStyle = '#2b2118';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('BOSS PATTERNS — GEARHEART COLOSSUS', x + 40, patternsY + 22);
+  ctx.fillStyle = '#4a3a20';
+  ctx.font = '12px monospace';
+  BOSS_PATTERNS.forEach((pattern, i) => {
+    ctx.fillText(`• ${pattern}`, x + 40, patternsY + 44 + i * 14);
   });
   // Footer: how to close.
   ctx.textAlign = 'center';
@@ -206,4 +228,4 @@ function drawPrismGuide(ctx, S) {
   drawGuidePanel(ctx, state, ctx.canvas.width, ctx.canvas.height);
 }
 
-window.PrismGuide = { draw: drawPrismGuide, GUIDE_ENEMIES: GUIDE_ENEMIES_FALLBACK, GUIDE_RULES };
+window.PrismGuide = { draw: drawPrismGuide, GUIDE_ENEMIES: GUIDE_ENEMIES_FALLBACK, GUIDE_RULES, BOSS_PATTERNS };

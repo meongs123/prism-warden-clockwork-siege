@@ -11,7 +11,7 @@ An original arcade game for [make.fun's best-arcade-game-20261201-2000 bounty](h
 You are the Prism Warden, the last guardian of a crystal tower. Clockwork raiders pour in from the arena edges to smash it. You have a prism blaster, a dash, and a parry — and one rule that makes the whole game: **kills scored close to you pay double**.
 
 - **Graze Ring (risk-reward):** kills inside the glowing ring around you (110 world units) score ×2 and grow your chain twice as fast. The chain feeds a multiplier from ×1 up to ×8. Three seconds without a kill and the chain collapses. Near misses (+8) and graze kills (+20) also fill the Graze Charge Bar under the score; at 100 it spends into 6 seconds of Overdrive — a gold aura around the Warden. Overdrive is visual only: it never changes scoring.
-- **7 raiders, 7 counters:** every enemy type has one specific weakness — Ironclad armour shatters to a Dash, Spitter globs bounce back off a Parry, the Swarm is swept by a Pulse shockwave, the Dasher must be killed inside the Graze Ring, the Shielder only dies from behind, the Sniper must be rushed before it locks on, and the Bomber must be popped from range so its blast hurts its friends. The in-game Field Guide (press G) lists them all.
+- **7 raiders, 7 counters:** every enemy type has one specific weakness — Ironclad armour shatters to a Dash, Spitter globs bounce back off a Parry, the Swarm is swept by a Pulse shockwave, the Dasher must be killed inside the Graze Ring, the Shielder only dies from behind, the Sniper must be rushed before it locks on, and the Bomber must be popped from range so its blast hurts its friends. The in-game Field Guide (press G) lists them all, plus the Colossus's three attack patterns and their counters.
 - **Gearheart Colossus:** a giant three-phase boss storms in on every 5th wave, with radial bursts, aimed spreads, swarm summons and enraged charges — and a health bar across the top of the screen.
 - **Living arena:** every wave brings a rotating hazard — lightning storm, energy surge, or a spinning floor.
 - **Instant restart:** R or click restarts in under 0.1 seconds, no reload. Three lives, three credits (C inserts a coin).
@@ -88,7 +88,7 @@ HP is the Wave 1 value; HP scales `× (1 + 0.08 × (wave − 1))` and speed `× 
 | Mouse (hold left click) | Shoot toward the cursor |
 | Space | Dash (breaks Ironclad armour, sweeps the Swarm) |
 | Right click / Shift | Parry (reflects enemy shots back at them) |
-| G | Field Guide — every enemy and its counter |
+| G | Field Guide — every enemy, its counter, and the boss patterns |
 | R / click on game over | Instant restart (costs 1 credit) |
 | C | Insert coin (credits back to 3) |
 
