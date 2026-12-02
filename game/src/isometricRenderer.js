@@ -22,12 +22,10 @@ function bakedSprites() {
 function drawSpriteSafe(ctx, name, x, y, scale, opts) {
   const api = window.PrismSprites;
   if (!api || !bakedSprites()) return false;
-  try { api.drawSprite(ctx, name, x, y, scale, opts); return true; }
-  catch { return false; }
+  try { api.drawSprite(ctx, name, x, y, scale, opts); return true; } catch { return false; }
 }
 function drawFallbackMarker(ctx, x, y, radius, color) {
-  ctx.fillStyle = color || '#ffffff';
-  ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = color || '#ffffff'; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#0b0d12'; ctx.lineWidth = 3; ctx.stroke();
 }
 // Draw scale per kind (1 = 128px on screen). v2.2: boss 1.5, player 0.85 —
