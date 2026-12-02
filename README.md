@@ -109,6 +109,8 @@ All screenshots are taken from real gameplay — there is no staged scene path. 
 
 The four screenshots come from real gameplay across several attempts/restarts within one mission session — scores differ between shots because shot 04 is from a later attempt after a restart (the 23,880 high score is real, persisted from the earlier attempt).
 
+The v2.3 shots likewise span two attempts in mission run 3: a stray restart at 50.7s ended attempt 1 (score 22,830), so shots 03 (victory) and 04 (game over) come from attempt 2.
+
 ## Determinism
 
 Two separate claims, both checkable:

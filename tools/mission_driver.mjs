@@ -35,6 +35,11 @@ const PY = '/home/hatch/workspace/tools/playwright-venv/bin/python';
 const R = { probe: 'mission', steps: [], consoleErrors: [], pageErrors: [], failedRequests: [], externalRequests: [], startedAt: new Date().toISOString(), timeline: [], shots: {}, checks768: null, cover300: null };
 const step = (name, ok, detail) => { R.steps.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} — ${detail}`); };
 const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}s ${msg}`; R.timeline.push(line); console.log('  ' + line); };
+// C2: a boss-name floater (spawn banner / kill floater) must never be live
+// in the cover frame — the loop simply defers the capture until it expires
+// (floater lifetime 1.4s); the graze signal (multiplier / grazeKills) lasts
+// longer than the floater, so the moment survives the wait.
+const bossNameFloaterLive = (st) => (st.floaters || []).some((f) => f.includes('GEARHEART') || f.includes('COLOSSUS'));
 
 (async () => {
   const server = await serve(PORT);
@@ -117,10 +122,19 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
       // re-taken by the victory moment if it lands — so a 03 always exists
       // even if the player dies a heartbeat after the kill.
       if (s.victoryT > 0 && !shot03Victory) {
-        const sh3 = await saveShot(page, path.join(SHOT_DIR, '03-boss-wave'));
-        R.shots['03-boss-wave'] = sh3;
-        shot03 = true; shot03Victory = true;
-        log(`shot 03-boss-wave VICTORY: ${sh3.file} ${sh3.bytes} bytes (SIEGE BROKEN banner live, victoryT=${s.victoryT} score=${s.score} wave=${s.wave})`);
+        // C6: let the OVERLORD DOWN floater rise into frame (renderer pins
+        // it at y>=28) before capturing — the banner lives ~2.7s, so 0.6s
+        // in is still safely inside the window; re-check victoryT after.
+        await sleep(600);
+        const sv = await state(page);
+        if (sv && sv.victoryT > 0) {
+          const sh3 = await saveShot(page, path.join(SHOT_DIR, '03-boss-wave'));
+          R.shots['03-boss-wave'] = sh3;
+          shot03 = true; shot03Victory = true;
+          log(`shot 03-boss-wave VICTORY: ${sh3.file} ${sh3.bytes} bytes (SIEGE BROKEN banner live, victoryT=${sv.victoryT} score=${sv.score} wave=${sv.wave} floaters=${JSON.stringify((sv.floaters || []).slice(0, 3))})`);
+        } else {
+          log(`shot 03 VICTORY window missed after C6 delay (victoryT now ${sv ? sv.victoryT : 'n/a'}) — safety shot stands if taken`);
+        }
       }
 
       // --- boss: cover (01, graze active) + late moment (03 safety, phase >= 2, hp < 300) ---
@@ -147,17 +161,17 @@ const log = (msg) => { const line = `${((Date.now() - R._t0) / 1000).toFixed(1)}
         const kindsSeen = new Set(s.enemies.map((e) => e.kind)).size;
         const coreClear = Math.hypot(s.px - 400, s.py - 400) > 130;
         const composed = s.px <= 620 && s.py >= 480 && s.enemies.length >= 6 && kindsSeen >= 2 && coreClear && !s.hazard;
-        if (!shot01 && grazeActive) {
+        if (!shot01 && grazeActive && !bossNameFloaterLive(s)) {
           const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
           R.shots['01-cover-combat'] = sh;
           shot01 = true; shot01Deluxe = coverDeluxe; shot01Composed = composed;
           log(`shot 01-cover-combat: ${sh.file} ${sh.bytes} bytes (COVER boss+graze: boss hp=${s.boss.hp}/${s.boss.maxHp} phase=${s.boss.phase} mult=x${s.multiplier} charge=${s.grazeCharge} overdriveT=${s.overdriveT} grazeKills=${s.grazeKills} px=${s.px} py=${s.py} enemies=${s.enemies.length} composed=${composed} floaters=${JSON.stringify(s.floaters.slice(0, 3))})`);
-        } else if (shot01 && !shot01Deluxe && coverDeluxe && s.boss) {
+        } else if (shot01 && !shot01Deluxe && coverDeluxe && s.boss && !bossNameFloaterLive(s)) {
           const sh = await saveShot(page, path.join(SHOT_DIR, '01-cover-combat'));
           R.shots['01-cover-combat'] = sh;
           shot01Deluxe = true; shot01Composed = composed;
           log(`shot 01-cover-combat RE-TAKEN (deluxe): ${sh.file} ${sh.bytes} bytes (overdriveT=${s.overdriveT} charge=${s.grazeCharge} mult=x${s.multiplier} phase=${s.boss.phase} px=${s.px} py=${s.py} composed=${composed})`);
-        } else if (shot01 && !shot01Composed && composed && s.boss && (coverDeluxe || s.multiplier >= 2)) {
+        } else if (shot01 && !shot01Composed && composed && s.boss && (coverDeluxe || s.multiplier >= 2) && !bossNameFloaterLive(s)) {
           // v2.3: a composed frame upgrades the cover even outside the
           // deluxe window — composition (hero lower-left, 6 adds, core
           // visible) outranks the aura; the graze ring still shows.
